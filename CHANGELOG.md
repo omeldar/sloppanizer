@@ -8,6 +8,9 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person
+  note draws as a diagram, in the light or dark theme. One that does not parse shows its text and a short
+  error line. The renderer loads only on a page with a diagram (S5#16).
 - Lists (Next up, Inbox, projects, also in shared projects' tabs): the checkbox selects a todo instead of
   marking it done. A bar over the list then changes all selected todos at once: done, status, priority,
   move to a project or the Inbox, add or remove labels, requested by (replaces it, after a warning naming
