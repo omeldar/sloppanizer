@@ -11,6 +11,16 @@ app shows "Sloppanizer is updating".
 - Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person
   note draws as a diagram, in the light or dark theme. One that does not parse shows its text and a short
   error line. The renderer loads only on a page with a diagram (S5#16).
+- Lists (Next up, Inbox, projects, also in shared projects' tabs): the checkbox selects a todo instead of
+  marking it done. A bar over the list then changes all selected todos at once: done, status, priority,
+  move to a project or the Inbox, add or remove labels, requested by (replaces it, after a warning naming
+  what gets overwritten), add contacts, planned day, due date, and in a shared project the assignee. Each
+  change shows what it did, with Undo. Shift-click selects a range, `v` selects the cursor row, `Esc`
+  clears. Marking one todo done is the round button at the end of its title line, or `x` as before
+  (S5#14).
+- API: `POST /todos/bulk` also takes `labels`, `requestedBy`, `addRequestedBy`, `removeRequestedBy`,
+  `contacts`, `addContacts`, `removeContacts` and `assignee`; the MCP `bulk_update` takes the people
+  fields (S5#14).
 
 ## 1.2.2 (2026-11-27)
 
