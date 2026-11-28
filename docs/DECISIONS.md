@@ -357,3 +357,13 @@ approval", the person closes it and moves again once approved, signing in with t
 binds any omeldar account not already bound to, or imported from, another Sloppanizer account, so this
 needs no change at auth. Re-running the import is the other way (same username and password, no
 approval wait); both are fine and the import stays safe to repeat.
+
+## 2026-11-28 Watchtower pinned, Docker socket behind a proxy (security review H2)
+
+`deploy/compose.yaml` pins Watchtower (`nickfedor/watchtower:1.24.2@sha256:…`) instead of `:latest`, and
+Watchtower no longer mounts `/var/run/docker.sock`: it talks to a `socket-proxy` service
+(`tecnativa/docker-socket-proxy`, pinned the same way) on an internal network that allows only the
+containers, images, info, ping, version and events sections. That keeps exec, volumes, networks, build and
+the rest away from a hijacked Watchtower, but it still has to create and start containers, which a filter
+cannot make harmless. The full fix is a pull-based deployer (todo #46) or one VPS-wide Watchtower stack.
+The app image stays `:latest`: Watchtower exists to follow it, and CI only publishes after `check` passed.
