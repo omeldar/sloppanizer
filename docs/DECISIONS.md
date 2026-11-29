@@ -600,3 +600,12 @@ re-authorisation for no gain over waiting at most 30 days.
 **The consent page says when the app registered** ("It registered here just now"), the second half of
 the review's suggestion: a client registered long ago that you did not just add, or one you did not
 expect at all, stands out. Dynamic registration stays open (MCP clients need it).
+
+## 2026-11-29 Dependency audit in CI (#45)
+
+The `check` job runs `pnpm audit --prod --audit-level high` right after the install, the level goh-web
+uses: a high or critical advisory in a production dependency turns CI red even when no code changed, and
+the `image` job needs `check`, so nothing is published past it. Dev-only packages don't reach the image and
+don't fail the build; moderate and low advisories are left to the next bump. A fix is a non-major bump or
+an override in `pnpm-workspace.yaml` with a comment (as for esbuild). `minimumReleaseAge: 4320` was already
+set here, so nothing changes there.
