@@ -6,8 +6,9 @@ import {
   TOKEN_PREFIX_LENGTH,
   type TokenScope,
 } from "@organizer/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Clock } from "../clock.ts";
+import { oauthGrants } from "../db/auth-schema.ts";
 import type { Db } from "../db/index.ts";
 import { apiTokens } from "../db/schema.ts";
 import { ApiError } from "../http/errors.ts";
@@ -50,6 +51,25 @@ export interface NewToken {
 const isActive = (row: TokenRow, nowMs: number): boolean =>
   row.revokedAt === null && (row.expiresAt === null || Date.parse(row.expiresAt) > nowMs);
 
+/**
+ * Token id to grant end, for the account's tokens behind a live OAuth grant. Their own expiry is the
+ * access token's (a day); the connection lasts until the grant ends, so lists and name checks use that.
+ */
+export function liveGrantExpiries(db: Db, accountId: number, nowMs: number): Map<number, string> {
+  const rows = db
+    .select({ tokenId: oauthGrants.tokenId, expiresAt: oauthGrants.expiresAt })
+    .from(oauthGrants)
+    .where(
+      and(
+        eq(oauthGrants.accountId, accountId),
+        isNull(oauthGrants.revokedAt),
+        gt(oauthGrants.expiresAt, new Date(nowMs).toISOString()),
+      ),
+    )
+    .all();
+  return new Map(rows.map((row) => [row.tokenId, row.expiresAt]));
+}
+
 /** Creates a token of the account and returns the raw value once; only its sha256 hash is stored. */
 export function createToken(
   db: Db,
@@ -63,13 +83,14 @@ export function createToken(
     throw new ApiError("validation_failed", 'The name "you" is reserved for the browser session.');
   }
   const nowMs = clock().getTime();
+  const connected = liveGrantExpiries(db, accountId, nowMs);
   // Few tokens, and SQLite's lower() folds ASCII only: compare in JS.
   const active = db
     .select()
     .from(apiTokens)
     .where(and(eq(apiTokens.accountId, accountId), isNull(apiTokens.revokedAt)))
     .all()
-    .filter((row) => isActive(row, nowMs));
+    .filter((row) => isActive(row, nowMs) || connected.has(row.id));
   const taken = active.find((t) => foldCase(t.name) === key);
   if (taken) {
     throw new ApiError(
@@ -100,14 +121,19 @@ export function createToken(
   return { token: toApiToken(row), raw };
 }
 
-export function listTokens(db: Db, accountId: number): ApiToken[] {
+/** The account's tokens; an app connected by OAuth shows until its grant ends, not its access token. */
+export function listTokens(db: Db, clock: Clock, accountId: number): ApiToken[] {
+  const connected = liveGrantExpiries(db, accountId, clock().getTime());
   return db
     .select()
     .from(apiTokens)
     .where(eq(apiTokens.accountId, accountId))
     .orderBy(desc(apiTokens.createdAt), desc(apiTokens.id))
     .all()
-    .map(toApiToken);
+    .map((row) => {
+      const grantEnd = row.revokedAt === null ? connected.get(row.id) : undefined;
+      return toApiToken(grantEnd === undefined ? row : { ...row, expiresAt: grantEnd });
+    });
 }
 
 /** Marks a token of the account revoked. Returns false when the account has no such token. */

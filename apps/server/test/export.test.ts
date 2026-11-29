@@ -75,7 +75,7 @@ describe("GET /export.zip", () => {
       format: 9,
       exportedAt: "2026-11-14T13:04:05.000Z",
       appVersion: VERSION,
-      schemaVersion: 27,
+      schemaVersion: 28,
       account: { username: "anna" },
       attachments: { count: 0, bytes: 0, missing: [] },
     });
