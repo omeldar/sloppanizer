@@ -396,6 +396,66 @@ Bump the minor version when the web app needs something new from the server, the
 fix release of the web app needs that same fix on the server, set `MIN_SERVER_VERSION` in
 `apps/web/src/lib/serverVersion.ts`.
 
+## Security
+
+The hosted instance: what is reachable, by whom, which secrets exist and how to rotate them, and what is kept
+for how long. A local install (above) listens on `127.0.0.1` only and keeps everything in
+`~/.local/share/organizer/`. The review this follows is `docs/security/REVIEW-2026-11-28.md` in
+omeldar/observatory; open hardening items are in Sloppanizer #45. Reasons are in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
+**Who reaches what.** The web app is static on Vercel (organizer.omeldar.com, no secrets in its build). The API
+runs on the VPS behind Caddy at organizerapi.omeldar.cloud (`deploy/Caddyfile.snippet`); the container has no
+published port, answers only the hosts in `SLOPPANIZER_ALLOWED_HOSTS` (421 otherwise), and CORS answers only
+`SLOPPANIZER_WEB_ORIGINS`. Unsafe requests from another site's `Origin` get 403. Answers carry `nosniff`,
+`no-referrer`, HSTS on https and `no-store`. Rate limits per address and per account are in
+`apps/server/src/http/rate-limit.ts` (in memory; a restart forgets them). Still open: the API trusts
+`X-Forwarded-For` from the whole Docker range `172.16.0.0/12`, not only Caddy (#45, review L3).
+
+| Who | What |
+| --- | --- |
+| Anyone | `GET /api/v1/health` (`ok` and the version); the sign-in, sign-up, setup and reset flows (`/api/v1/auth/*`; with `SLOPPANIZER_AUTH=both` or `oidc` new accounts are made only at auth.omeldar.com, with `oidc` the own login answers 410); OAuth discovery, client registration, `/oauth/token` and `/oauth/revoke` (CORS `*`, no cookies). Sign-in, sign-up, reset and OAuth calls have their own per-address limits. |
+| A secret link | `GET /api/v1/calendar/<token>.ics`: one account's planner. Replacing the link in Settings stops the old one. `GET`/`POST /api/v1/draw-handoff` with a single-use 10-minute token in `X-Draw-Token`: one drawing. |
+| A browser session | Everything of the signed-in account, plus what only a session may do: API tokens, settings, restore, the calendar feed, shared project membership, OAuth consent. Sensitive changes need a sign-in within the last 10 minutes. Sessions last at most 90 days, 30 days idle; the web app keeps the refresh token in `localStorage` and a 15-minute access token in memory. |
+| An API token (`spz_…`) | The REST API and `/api/v1/mcp` for its own account: `read` tokens GET only, `write` tokens everything a session may except the session-only routes (403). Tokens made in Settings do not expire; only their sha256 is stored. |
+| An MCP connector (OAuth) | The same as a token of the scope chosen on the consent page: access tokens 1 day, refresh tokens rotate on use, the connection ends after 90 days without a refresh or when a used refresh token comes back (copied). |
+| A member of a shared project | That project's todos, notes, people and files, with `X-Sloppanizer-Space`; account, tokens, export, restore, AI and admin stay personal. |
+| An admin | `/api/v1/admin/*` (sign-ups, accounts, enable, disable, delete, reset login, admin log, backups: time, size and count only, never a download). A session only; changes need a fresh sign-in; anyone else gets 404. With omeldar sign-in the role follows the one set at auth on every sign-in. |
+
+**Secrets and how to rotate them.** All values live in `/opt/stacks/sloppanizer/.env` on the VPS (names in the
+header of `deploy/compose.yaml`, never in the repo). After an edit run
+`cd /opt/stacks/sloppanizer && docker compose up -d api`.
+
+| Secret | Also held by | Rotate |
+| --- | --- | --- |
+| `SLOPPANIZER_DATA_KEY` | a password manager; auth reads it once for `import-sloppanizer` | There is no rotation path yet. It encrypts authenticator secrets and the Claude API keys people saved; a new value makes those unreadable (each person sets them up again). Changing it needs a re-encryption step that has not been written. |
+| `/data/secret` (or `SLOPPANIZER_SECRET`) | nobody | Signs the 15-minute browser access tokens only. Delete the file (a new one is made at start) or set a new `SLOPPANIZER_SECRET` (`openssl rand -hex 32`), then restart. Open tabs get one 401 and renew with their refresh token; nobody is signed out. |
+| `SLOPPANIZER_AUTH_CLIENT_SECRET` | auth, as `AUTH_CLIENT_SECRET_SLOPPANIZER` | A new secret at auth (`npm run cli new-client-secret`), the same value in both `.env` files, redeploy auth, then restart here. "Sign in with omeldar" fails between the two; open sessions keep working. |
+| `SLOPPANIZER_SETUP_CODE` | whoever sets up the first admin | Only counts until an admin exists; then remove it. |
+| API tokens, MCP connections | the scripts and clients that use them (e.g. `~/.local/share/organizer/mcp-token`, claude.ai connectors) | Settings, API tokens: make a new one, swap it in, revoke the old one. Revoking a connector's token disconnects it; it connects again with a sign-in. Disabling an account stops all its tokens at once. |
+| Sessions, calendar links, draw tokens, reset codes | only their hashes are stored | A person ends their sessions on the Account page; an admin disables the account. A calendar link is replaced in Settings. |
+| Image push | nobody | CI pushes `ghcr.io/omeldar/sloppanizer` with the job's own `GITHUB_TOKEN`; no stored secret. |
+
+**What is stored, and for how long.** One SQLite file and the uploaded files, in the `data` volume (`/data`):
+- every account's todos, projects, notes, comments, people, plans, meetings, attachments and history, until the
+  person (or an admin deleting a disabled account) deletes them;
+- accounts (username, display name, argon2id password hash, encrypted authenticator secret, passkey public
+  keys, hashed recovery codes), sessions with user agent and IP (deleted 30 days after they end), API tokens and
+  OAuth grants as hashes, the encrypted Claude API key if someone saved one;
+- the admin log: the newest 1000 entries.
+- What leaves the VPS: sign-in calls to auth.omeldar.com, and the AI assistant's calls to the Anthropic API with
+  that person's own key, only when they use it.
+- Backups: a whole-instance zip every night at `SLOPPANIZER_BACKUP_AT` (03:30), the newest
+  `SLOPPANIZER_BACKUP_KEEP` (7) kept, plus a copy of the database before each migration (newest 3), all in
+  `/data/backups` on the same volume, unencrypted (the secrets inside stay encrypted with the data key).
+  Hostinger's weekly whole-VM backups are the only copy elsewhere, with the same provider; an off-box copy is
+  still open (#45, review M9).
+
+**Deploys.** A push to `main` builds the image and Watchtower pulls it within about 5 minutes. Watchtower is
+pinned by digest and reaches Docker only through a filtering socket proxy (`deploy/compose.yaml` says what that
+does not stop); the app image is still `:latest` (#45 item 1, review H2; pull-based deployer #46). This repo is
+public: rulesets on `main` (CI required, no force push) are still open (#45, review M11).
+
 ## Troubleshooting
 
 - **The page does not load.** `systemctl --user status organizer`, then `journalctl --user -u organizer -n 50`.
