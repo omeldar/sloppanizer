@@ -30,6 +30,11 @@ app shows "Sloppanizer is updating".
   lists matching todos of your shared projects. In a project's own tab every member's time shows with whose
   it is; leaving a project deletes your time there. MCP: `plan_time` takes `S7#12`, `list_plan` lists
   `block S7:5`, `move_block` and `delete_block` take it.
+- Settings, Files: every uploaded file with its size, age and where it is linked from, a filter for files
+  not used anywhere, and Delete (asks first, frees the space at once). Open it from Settings ("Manage
+  files"), the command palette or `/settings/files`. API: `GET /attachments`, `DELETE /attachments/{id}`
+  (browser session only) (S5#11).
+- Files are limited to 1 GB per account by default (was 2 GB; `SLOPPANIZER_FILES_LIMIT_MB`) (S5#11).
 - Draw: every Markdown field (todo descriptions, comments, notes) has a Draw button next to Attach file.
   It opens a canvas for mouse, finger or pen (with pressure): six colours, four sizes, eraser, undo, redo
   and clear on a white page, also on phones and in the dark theme. Insert stores the drawing as a PNG and
@@ -53,11 +58,6 @@ app shows "Sloppanizer is updating".
 - Notifications open the todo where it lives, from any tab: an own todo opened from a shared project's tab
   went to "this todo does not exist" (it was looked up in the shared project); it now opens your own tab,
   and a shared project's todo opens that project's tab, also from another shared project (S5#19).
-- Settings, Files: every uploaded file with its size, age and where it is linked from, a filter for files
-  not used anywhere, and Delete (asks first, frees the space at once). Open it from Settings ("Manage
-  files"), the command palette or `/settings/files`. API: `GET /attachments`, `DELETE /attachments/{id}`
-  (browser session only) (S5#11).
-- Files are limited to 1 GB per account by default (was 2 GB; `SLOPPANIZER_FILES_LIMIT_MB`) (S5#11).
 
 ## 1.2.1 (2026-11-27)
 
