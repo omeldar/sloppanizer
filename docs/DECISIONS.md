@@ -426,3 +426,12 @@ tab) is a copy plus a closed original (2026-11-26), with a confirmation and a ne
 for many todos at once deserves its own design, so the bulk Move lists this tab's projects and Inbox only;
 the todo's own Project field still moves one todo between accounts.
 
+## 2026-11-28 Watchtower pinned, Docker socket behind a proxy (security review H2)
+
+`deploy/compose.yaml` pins Watchtower (`nickfedor/watchtower:1.24.2@sha256:…`) instead of `:latest`, and
+Watchtower no longer mounts `/var/run/docker.sock`: it talks to a `socket-proxy` service
+(`tecnativa/docker-socket-proxy`, pinned the same way) on an internal network that allows only the
+containers, images, info, ping, version and events sections. That keeps exec, volumes, networks, build and
+the rest away from a hijacked Watchtower, but it still has to create and start containers, which a filter
+cannot make harmless. The full fix is a pull-based deployer (todo #46) or one VPS-wide Watchtower stack.
+The app image stays `:latest`: Watchtower exists to follow it, and CI only publishes after `check` passed.
