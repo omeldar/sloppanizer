@@ -8,6 +8,32 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person
+  note draws as a diagram, in the light or dark theme. One that does not parse shows its text and a short
+  error line. The renderer loads only on a page with a diagram (S5#16).
+- Lists (Next up, Inbox, projects, also in shared projects' tabs): the checkbox selects a todo instead of
+  marking it done. A bar over the list then changes all selected todos at once: done, status, priority,
+  move to a project or the Inbox, add or remove labels, requested by (replaces it, after a warning naming
+  what gets overwritten), add contacts, planned day, due date, and in a shared project the assignee. Each
+  change shows what it did, with Undo. Shift-click selects a range, `v` selects the cursor row, `Esc`
+  clears. Marking one todo done is the round button at the end of its title line, or `x` as before
+  (S5#14).
+- API: `POST /todos/bulk` also takes `labels`, `requestedBy`, `addRequestedBy`, `removeRequestedBy`,
+  `contacts`, `addContacts`, `removeContacts` and `assignee`; the MCP `bulk_update` takes the people
+  fields (S5#14).
+
+## 1.2.2 (2026-11-27)
+
+- Sign-up goes through omeldar as soon as "Sign in with omeldar" is on (`SLOPPANIZER_AUTH=both`, not only
+  `oidc`): /signup opens "Create an account with omeldar", and the own sign-up API answers 410. A sign-up
+  here made an account auth.omeldar.com never knew, which then could not move its sign-in (S5#18).
+- "Move my sign-in" also offers "Create an omeldar account", for accounts made here after the admin's
+  import to auth: omeldar then has no account with their Sloppanizer username and password, and says the
+  password is wrong. The new omeldar account is bound to theirs once the admin approves it at omeldar
+  (S5#18).
+- Notifications open the todo where it lives, from any tab: an own todo opened from a shared project's tab
+  went to "this todo does not exist" (it was looked up in the shared project); it now opens your own tab,
+  and a shared project's todo opens that project's tab, also from another shared project (S5#19).
 - Settings, Files: every uploaded file with its size, age and where it is linked from, a filter for files
   not used anywhere, and Delete (asks first, frees the space at once). Open it from Settings ("Manage
   files"), the command palette or `/settings/files`. API: `GET /attachments`, `DELETE /attachments/{id}`

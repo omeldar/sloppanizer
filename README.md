@@ -14,6 +14,9 @@ they sat untouched, and tells you why each one is where it is.
   done creates the next one with its dates moved.
 - Notes: Markdown pages, alone or in a project, pinned ones first.
 - Paste or drop images and files into any Markdown field; images show inline, other files are downloads.
+- Diagrams: a ```` ```mermaid ```` block in a description, comment or note draws as a
+  [Mermaid](https://mermaid.js.org) diagram (flowcharts, sequence diagrams, Gantt charts and more), in the
+  app's theme. A diagram with a mistake shows its text and what is wrong.
 - Board (Open, In progress, Blocked, Done) and a week planner, both with drag and drop and keys.
 - Projects open as a list or a board, as you choose in Settings (saved to your account).
 - Statistics: worked time (planned time that has already happened) per project, requester and week,
@@ -150,7 +153,8 @@ tokens, MCP connections and calendar feeds stay as they are; only the sign-in st
 
 - `SLOPPANIZER_AUTH=local` (default): Sloppanizer's own login only.
 - `both`: "Sign in with omeldar" next to the own login. The first sign-in at omeldar binds the account auth
-  imported for that person (`legacy_id`), or makes a new one.
+  imported for that person (`legacy_id`), or makes a new one. Sign-up already happens only at omeldar
+  ("Create an account with omeldar"; the own sign-up answers 410), so every new account is one auth knows.
 - `oidc`: only omeldar. The own login, sign-up, setup, reset and password/authenticator/passkey changes
   answer 410; people manage those at auth.omeldar.com/account, admins approve people at auth.omeldar.com/admin.
 
@@ -167,6 +171,8 @@ password sees a line under the top bar (and a section on the Account page): "Mov
 asks them to confirm it is them here when the last sign-in is older than 10 minutes, then opens a fresh
 sign-in at omeldar in a popup and binds that omeldar account to theirs (`POST /api/v1/auth/omeldar/link`;
 never an omeldar account that already belongs to, or was imported from, another Sloppanizer account).
+Accounts made here after the import have no omeldar account yet: "Create an omeldar account" in the same
+dialog opens auth's sign-up in the popup, and the new account is bound once the admin approves it there.
 "Later" hides it for a day. Accounts that moved never see it.
 
 `SLOPPANIZER_LOCAL_LOGIN_UNTIL=YYYY-MM-DD` (optional, only with `both`) is the day the own login stops, from
@@ -307,6 +313,7 @@ Off while typing in a field; the status bar then shows `insert`. Press `?` in th
 | `j` / `k` | Move down / up |
 | `Enter` | Open the selected todo |
 | `x` | Mark done / undone (with undo) |
+| `v` / `Esc` | Lists: select the row for a bulk change / clear the selection (shift-click selects a range) |
 | `e` | Edit the title |
 | `l` / `p` / `r` | Labels / project / requested by |
 | `1` to `4` | Priority critical, high, medium, low |
