@@ -8,6 +8,8 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.3.0 (2026-11-29)
+
 - Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person
   note draws as a diagram, in the light or dark theme. One that does not parse shows its text and a short
   error line. The renderer loads only on a page with a diagram (S5#16).
