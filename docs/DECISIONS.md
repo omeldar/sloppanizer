@@ -358,6 +358,101 @@ binds any omeldar account not already bound to, or imported from, another Sloppa
 needs no change at auth. Re-running the import is the other way (same username and password, no
 approval wait); both are fine and the import stays safe to repeat.
 
+## 2026-11-27 Mermaid diagrams in Markdown (S5#16)
+
+**Where.** Every Markdown text renders through `MarkdownPreview` (todo descriptions, comments, notes, meeting
+notes, person notes), so a `pre` component there turns a fence with the language `mermaid` (any case, ``` or
+~~~) into `MermaidDiagram`. It reads the fence after rehype-sanitize, so it sees what the sanitizer let through.
+Stored text, the folder export, the MCP and the search index keep the fence as it is: GitHub, Obsidian and
+most Markdown viewers draw it themselves.
+
+**An image, not inline SVG.** Mermaid's SVG is shown as `<img src="data:image/svg+xml,...">`. An SVG loaded as
+an image runs no scripts, loads nothing from outside and keeps its CSS to itself, so even a bug in mermaid's
+own sanitising (it runs DOMPurify in `securityLevel: "strict"`) cannot reach the page, and the app keeps its
+rule of no `dangerouslySetInnerHTML` (`react/no-danger`). The CSP needs nothing new (`img-src` has `data:`).
+The price: text in a diagram cannot be selected and links in it do not work (strict turns click handlers off
+anyway). Labels are plain SVG text (`htmlLabels: false`, kept by adding it to mermaid's `secure` keys so an
+`%%{init}%%` line cannot turn it back on), because HTML labels draw unreliably inside an image.
+
+**Loading.** `import("mermaid")` runs with the first diagram on a page, once; without a mermaid block nothing
+loads. Vite puts it in its own chunks (`mermaid.core-*.js` and mermaid's per-diagram chunks); the app chunk is
+unchanged and the editor chunk (where `MarkdownPreview` lives) grew by about 5 kB. Mermaid's ELK layout chunk is about 1.5 MB but only loads for a diagram with
+`layout: elk`, so `chunkSizeWarningLimit` went from 800 to 1600 kB. Version `^12.3.0` (MIT): 12.4.0 was
+younger than the three days `minimumReleaseAge` asks for.
+
+**Drawing.** Diagrams are drawn one at a time (mermaid's settings are global and each sets the theme first)
+and kept in memory by theme and text (64 entries), so switching Write and Preview or back to a theme shows
+them at once. A redraw keeps the old picture until the new one is ready, and an answer for text that has
+changed since is dropped, so typing or a theme switch cannot flicker or loop. The theme follows the app's
+(`dark`, else mermaid's `default`). The fallback is the text as a code block plus "Diagram could not be
+drawn: ..." with mermaid's message in one line (a long "Expecting ..." list becomes the unexpected token).
+
+**Not done.** No "insert diagram" button: the editor has no block menu yet, and typing the fence is short.
+## 2026-11-27 The list checkbox selects; bulk changes from a selection bar (S5#14)
+
+omerovie asked for the checkbox in Next up, Inbox and project lists to select a todo instead of marking it
+done, with changes for all selected todos at once.
+
+**Done is a round button, not the box.** Every strip now has a square selection box at the start and a
+round check button at the end of the title line (shown on hover, focus and the cursor row; always on touch
+screens and on done rows). The button does exactly what the box did: done or reopen, folding the row away,
+with the undo toast. `x` stays "done or reopen" on the cursor row, because it is the documented key for it;
+selecting by keyboard is `v` (vim's visual mode; the request suggested `x` only if it did not clash), and
+`Esc` clears the selection. Shift-click selects the range since the last clicked box. "Assigned to you" on
+Next up has no box: those todos live in other accounts (shared projects), and one bulk call reaches one
+account only. They keep the done button.
+
+**One bar, one call, one toast.** While todos are selected, a bar over that list shows the count, "Select
+all N", Clear, and: Done, Status, Priority, Move, Add labels, Remove labels, Requested by, Add contacts,
+Planned, Due, and in a shared project's tab Assign. Each is one `POST /todos/bulk` (several only past 200
+todos, the route's limit) and a toast that says what changed ("Moved 4 todos to Work") with Undo. Undo
+puts each todo back as it was: the fields the change touched, the full label, requested-by and contact
+sets for those, grouped so todos that go back the same way share a call. Selection is per list (Next up's
+Blocked list has its own), it stays after a change so several can follow, and todos that leave the list
+(done, moved) drop out of it.
+
+**Requested by replaces, after a warning.** As asked, it sets the full set; when any selected todo already
+has someone, a dialog names those todos and their people and says what they will have instead. With
+nobody to overwrite it applies at once. Contacts only add (removing is on the todo).
+
+**The bulk patch grew instead of a new route.** `BulkPatch` gains the full `labels` set (for undo),
+`requestedBy`, `addRequestedBy`, `removeRequestedBy`, `contacts`, `addContacts`, `removeContacts` and
+`assignee`, with the same rules as `UpdateTodo` (a full set or add/remove, not both; assignee only in a
+shared project). A person typed as a new name is created once, not once per todo (same transaction). The
+MCP `bulk_update` takes the people fields too. The web app needs the server's new fields: minor release.
+
+**No bulk move into shared projects.** A move into a shared project (or back to your own todos from its
+tab) is a copy plus a closed original (2026-11-26), with a confirmation and a new tab per todo. Doing that
+for many todos at once deserves its own design, so the bulk Move lists this tab's projects and Inbox only;
+the todo's own Project field still moves one todo between accounts.
+
+## 2026-11-28 Watchtower pinned, Docker socket behind a proxy (security review H2)
+
+`deploy/compose.yaml` pins Watchtower (`nickfedor/watchtower:1.24.2@sha256:…`) instead of `:latest`, and
+Watchtower no longer mounts `/var/run/docker.sock`: it talks to a `socket-proxy` service
+(`tecnativa/docker-socket-proxy`, pinned the same way) on an internal network that allows only the
+containers, images, info, ping, version and events sections. That keeps exec, volumes, networks, build and
+the rest away from a hijacked Watchtower, but it still has to create and start containers, which a filter
+cannot make harmless. The full fix is a pull-based deployer (todo #46) or one VPS-wide Watchtower stack.
+The app image stays `:latest`: Watchtower exists to follow it, and CI only publishes after `check` passed.
+## 2026-11-27 Files page and a 1 GB default limit (S5#11)
+
+akotami asked for less than 2 GB per user and a page to delete uploads that are no longer needed.
+
+**1 GB by default.** `SLOPPANIZER_FILES_LIMIT_MB` defaults to 1024 (was 2048). It is still the one setting
+for every account (and every shared project, which counts its own files); an instance that sets the
+variable keeps its value. Accounts already over 1 GB keep their files: only new uploads, restores and
+moves into the account are refused until it is under the limit again.
+
+**Settings, Files (`/settings/files`).** Every file of the account, newest or biggest first, with its size,
+age and where it is linked from (todo descriptions, comments, notes, notes on people), and a filter for
+files not used anywhere. Delete asks first and says how many places still link to the file; those links
+then show a missing file (Markdown is not rewritten: the text is the user's). Deleting frees the space at
+once. Where a file is used is found by its `/api/v1/attachments/<id>` links, as export and move do; there
+is no link table.
+
+**Browser session only.** `GET /attachments` and `DELETE /attachments/:id` are session-only like the
+other settings pages: a token can still upload and read files, but not list or delete them.
 ## 2026-11-27 Planning todos of shared projects from your own tab (S5#13)
 
 omerovie asked to find and plan the todos of shared projects in the planner, assigned to whoever plans them,

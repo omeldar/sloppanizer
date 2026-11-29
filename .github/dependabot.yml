@@ -1,0 +1,19 @@
+# Keeps the SHA-pinned GitHub Actions current (security review H2). Dependabot reads the
+# "# vX.Y.Z" comment next to each pinned SHA and moves both together.
+# Actions only; npm updates stay manual.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+      timezone: Europe/Zurich
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns:
+          - "*"

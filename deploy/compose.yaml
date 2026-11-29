@@ -38,12 +38,40 @@ services:
   # Pulls a new image when CI publishes one and restarts only the labelled container.
   # The API backs up the database before migrating and migrates on start.
   watchtower:
-    image: nickfedor/watchtower:latest
+    # Pinned: version tag plus the multi-arch index digest (Docker Hub, 2026-11-28). The digest wins over
+    # the tag, so a re-pushed tag cannot change what runs. To update, look up the new digest and change both.
+    image: nickfedor/watchtower:1.24.2@sha256:2d4f5c528311959333d57ff4630e695aa4df297806d3a5ff213ce4964f22d813
     container_name: sloppanizer-watchtower
     restart: unless-stopped
     command: --label-enable --cleanup --interval ${WATCHTOWER_INTERVAL:-300}
+    # No Docker socket here: Watchtower talks to the filtered proxy below.
+    environment:
+      DOCKER_HOST: tcp://socket-proxy:2375
+    depends_on:
+      - socket-proxy
+    networks:
+      - socket   # the proxy
+      - default  # egress: Watchtower asks the registry for new digests itself
+
+  # Filters the Docker API for Watchtower: only the sections it uses (containers, images, ping, version,
+  # events, info); exec, volumes, networks, build, swarm, secrets, plugins and system stay 403.
+  # Honest limit: Watchtower must create, start, stop and remove containers, and the proxy cannot see
+  # inside a create request, so a hijacked Watchtower could still start a privileged container. This
+  # shrinks the surface; it does not make the socket safe (pull-based deployer: Sloppanizer todo #46).
+  # The socket is mounted read-only; that stops file changes to the socket, not API writes.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+    container_name: sloppanizer-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1  # list, inspect, create, start, stop, remove (also /containers/<id>/exec create; EXEC stays 0)
+      IMAGES: 1      # inspect, pull, remove old images (--cleanup)
+      INFO: 1        # read-only daemon info
+      POST: 1        # non-GET methods; without it every section is read-only
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket
 
 volumes:
   data:
@@ -52,3 +80,6 @@ networks:
   proxy:
     name: ${CADDY_NETWORK:-proxy}
     external: true
+  # Only Watchtower and the socket proxy; no route out, and Caddy cannot reach the proxy.
+  socket:
+    internal: true
