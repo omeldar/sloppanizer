@@ -357,3 +357,201 @@ approval", the person closes it and moves again once approved, signing in with t
 binds any omeldar account not already bound to, or imported from, another Sloppanizer account, so this
 needs no change at auth. Re-running the import is the other way (same username and password, no
 approval wait); both are fine and the import stays safe to repeat.
+
+## 2026-11-27 Mermaid diagrams in Markdown (S5#16)
+
+**Where.** Every Markdown text renders through `MarkdownPreview` (todo descriptions, comments, notes, meeting
+notes, person notes), so a `pre` component there turns a fence with the language `mermaid` (any case, ``` or
+~~~) into `MermaidDiagram`. It reads the fence after rehype-sanitize, so it sees what the sanitizer let through.
+Stored text, the folder export, the MCP and the search index keep the fence as it is: GitHub, Obsidian and
+most Markdown viewers draw it themselves.
+
+**An image, not inline SVG.** Mermaid's SVG is shown as `<img src="data:image/svg+xml,...">`. An SVG loaded as
+an image runs no scripts, loads nothing from outside and keeps its CSS to itself, so even a bug in mermaid's
+own sanitising (it runs DOMPurify in `securityLevel: "strict"`) cannot reach the page, and the app keeps its
+rule of no `dangerouslySetInnerHTML` (`react/no-danger`). The CSP needs nothing new (`img-src` has `data:`).
+The price: text in a diagram cannot be selected and links in it do not work (strict turns click handlers off
+anyway). Labels are plain SVG text (`htmlLabels: false`, kept by adding it to mermaid's `secure` keys so an
+`%%{init}%%` line cannot turn it back on), because HTML labels draw unreliably inside an image.
+
+**Loading.** `import("mermaid")` runs with the first diagram on a page, once; without a mermaid block nothing
+loads. Vite puts it in its own chunks (`mermaid.core-*.js` and mermaid's per-diagram chunks); the app chunk is
+unchanged and the editor chunk (where `MarkdownPreview` lives) grew by about 5 kB. Mermaid's ELK layout chunk is about 1.5 MB but only loads for a diagram with
+`layout: elk`, so `chunkSizeWarningLimit` went from 800 to 1600 kB. Version `^12.3.0` (MIT): 12.4.0 was
+younger than the three days `minimumReleaseAge` asks for.
+
+**Drawing.** Diagrams are drawn one at a time (mermaid's settings are global and each sets the theme first)
+and kept in memory by theme and text (64 entries), so switching Write and Preview or back to a theme shows
+them at once. A redraw keeps the old picture until the new one is ready, and an answer for text that has
+changed since is dropped, so typing or a theme switch cannot flicker or loop. The theme follows the app's
+(`dark`, else mermaid's `default`). The fallback is the text as a code block plus "Diagram could not be
+drawn: ..." with mermaid's message in one line (a long "Expecting ..." list becomes the unexpected token).
+
+**Not done.** No "insert diagram" button: the editor has no block menu yet, and typing the fence is short.
+## 2026-11-27 The list checkbox selects; bulk changes from a selection bar (S5#14)
+
+omerovie asked for the checkbox in Next up, Inbox and project lists to select a todo instead of marking it
+done, with changes for all selected todos at once.
+
+**Done is a round button, not the box.** Every strip now has a square selection box at the start and a
+round check button at the end of the title line (shown on hover, focus and the cursor row; always on touch
+screens and on done rows). The button does exactly what the box did: done or reopen, folding the row away,
+with the undo toast. `x` stays "done or reopen" on the cursor row, because it is the documented key for it;
+selecting by keyboard is `v` (vim's visual mode; the request suggested `x` only if it did not clash), and
+`Esc` clears the selection. Shift-click selects the range since the last clicked box. "Assigned to you" on
+Next up has no box: those todos live in other accounts (shared projects), and one bulk call reaches one
+account only. They keep the done button.
+
+**One bar, one call, one toast.** While todos are selected, a bar over that list shows the count, "Select
+all N", Clear, and: Done, Status, Priority, Move, Add labels, Remove labels, Requested by, Add contacts,
+Planned, Due, and in a shared project's tab Assign. Each is one `POST /todos/bulk` (several only past 200
+todos, the route's limit) and a toast that says what changed ("Moved 4 todos to Work") with Undo. Undo
+puts each todo back as it was: the fields the change touched, the full label, requested-by and contact
+sets for those, grouped so todos that go back the same way share a call. Selection is per list (Next up's
+Blocked list has its own), it stays after a change so several can follow, and todos that leave the list
+(done, moved) drop out of it.
+
+**Requested by replaces, after a warning.** As asked, it sets the full set; when any selected todo already
+has someone, a dialog names those todos and their people and says what they will have instead. With
+nobody to overwrite it applies at once. Contacts only add (removing is on the todo).
+
+**The bulk patch grew instead of a new route.** `BulkPatch` gains the full `labels` set (for undo),
+`requestedBy`, `addRequestedBy`, `removeRequestedBy`, `contacts`, `addContacts`, `removeContacts` and
+`assignee`, with the same rules as `UpdateTodo` (a full set or add/remove, not both; assignee only in a
+shared project). A person typed as a new name is created once, not once per todo (same transaction). The
+MCP `bulk_update` takes the people fields too. The web app needs the server's new fields: minor release.
+
+**No bulk move into shared projects.** A move into a shared project (or back to your own todos from its
+tab) is a copy plus a closed original (2026-11-26), with a confirmation and a new tab per todo. Doing that
+for many todos at once deserves its own design, so the bulk Move lists this tab's projects and Inbox only;
+the todo's own Project field still moves one todo between accounts.
+
+## 2026-11-28 Watchtower pinned, Docker socket behind a proxy (security review H2)
+
+`deploy/compose.yaml` pins Watchtower (`nickfedor/watchtower:1.24.2@sha256:…`) instead of `:latest`, and
+Watchtower no longer mounts `/var/run/docker.sock`: it talks to a `socket-proxy` service
+(`tecnativa/docker-socket-proxy`, pinned the same way) on an internal network that allows only the
+containers, images, info, ping, version and events sections. That keeps exec, volumes, networks, build and
+the rest away from a hijacked Watchtower, but it still has to create and start containers, which a filter
+cannot make harmless. The full fix is a pull-based deployer (todo #46) or one VPS-wide Watchtower stack.
+The app image stays `:latest`: Watchtower exists to follow it, and CI only publishes after `check` passed.
+## 2026-11-27 Files page and a 1 GB default limit (S5#11)
+
+akotami asked for less than 2 GB per user and a page to delete uploads that are no longer needed.
+
+**1 GB by default.** `SLOPPANIZER_FILES_LIMIT_MB` defaults to 1024 (was 2048). It is still the one setting
+for every account (and every shared project, which counts its own files); an instance that sets the
+variable keeps its value. Accounts already over 1 GB keep their files: only new uploads, restores and
+moves into the account are refused until it is under the limit again.
+
+**Settings, Files (`/settings/files`).** Every file of the account, newest or biggest first, with its size,
+age and where it is linked from (todo descriptions, comments, notes, notes on people), and a filter for
+files not used anywhere. Delete asks first and says how many places still link to the file; those links
+then show a missing file (Markdown is not rewritten: the text is the user's). Deleting frees the space at
+once. Where a file is used is found by its `/api/v1/attachments/<id>` links, as export and move do; there
+is no link table.
+
+**Browser session only.** `GET /attachments` and `DELETE /attachments/:id` are session-only like the
+other settings pages: a token can still upload and read files, but not list or delete them.
+## 2026-11-27 Planning todos of shared projects from your own tab (S5#13)
+
+omerovie asked to find and plan the todos of shared projects in the planner, assigned to whoever plans them,
+and for the rest of the own tab to stop being "half" integrated.
+
+**A block for a shared todo lives in the shared project, as the planner's time.** Todos never move between
+accounts and ids are per account (2026-11-25, 2026-11-26), and a block references its todo inside its own
+account (a foreign key that removes it with the todo). So the block is made inside the project (the same
+`X-Sloppanizer-Space` request and membership check as everything else there) and records whose time it is:
+`time_blocks.member_id`, the member who planned it (ON DELETE CASCADE from the account). The alternative, a
+block in your own account pointing across accounts at the todo, would need a cross-account foreign key,
+cascade rules for the todo's delete, export and restore rules for a reference the export cannot carry, and
+its own permission check; it buys nothing. Inside the project every member sees every member's time on its
+todos, with whose it is (planner card, the todo's Planned time); it is a shared project. Your own tab asks
+`GET /blocks?shared=true`, which adds your blocks (`member_id` = you) of the projects you are a member of,
+each with its `space`; they are moved, changed and deleted inside their project. Blocks made in a project
+before this have no member and show only there. Leaving a project (or being removed) deletes your time
+there in the same transaction as the unassigning: your planner no longer reaches it, and it was your plan.
+`member_id` is left out of exports like `assignee_id` (shared projects are not exported anyway).
+
+**Planning assigns, but never takes a todo from someone.** A shared todo that gets a planned day (todo
+update, bulk update, a new todo with a day) or planned time (a new block, a block moved to another day or
+given to another todo) while nobody is on it is assigned to the member who planned it, with the usual
+`assignee_changed` line by them (and the usual notification rules: your own browser clicks notify nobody).
+A todo someone else is on stays theirs: planning time for yourself on it is fine (you may help), and
+silently taking it away would be worse than one more click on "Assigned to". The web app says so in the
+toast ("it stays assigned to Ana"); nothing asks first, so planning stays one drag. An assignee given in
+the same change wins, done todos are not assigned, unplanning keeps the assignee. Own todos are untouched.
+
+**What your own tab shows.** The planner: your time in shared projects (marked with the project, opening the
+todo in its tab), the todo search finds shared todos (marked "in <project>"), the Day row and To plan list
+the shared todos assigned to you (To plan merges them by score like Next up), planning one plans it in its
+project. Planned time that repeats stays for own todos (a series is per account; a shared repeating todo
+gets single blocks). The Week view lists the shared todos assigned to you on their day, carried over and
+unplanned, and moves them in their project (a shared todo's planned day is the todo's, so only the ones
+assigned to you; an unassigned one is planned from the planner's search or its own tab). Today's plan,
+Search ("In shared projects"), Statistics (your time there per shared project, "<name> (shared)"; requesters
+are people of your own account, so it counts for nobody there) and the calendar feed (URL into the
+project's tab) include them. MCP: `plan_time` takes `S7#12`, `list_plan` and `overview` list your time
+there as `block S7:5`, which `move_block` and `delete_block` take. Left for later: Plan my day (AI) plans
+own todos only; the Board, Inbox and project lists stay own; done counts in Statistics are own todos.
+## 2026-11-27 Drawings: Draw, Draw on your phone, Edit drawing (S5#17)
+
+omerovie asked to draw in comments, descriptions and notes, on the screen (finger or pen) or by scanning a
+QR code with a phone or iPad, the finished picture going in as an image; and, if it fits, to edit drawings
+and to start a new one from a copy.
+
+**A drawing is an ordinary attachment.** "Insert" stores a PNG through `POST /attachments` (named
+`drawing-YYYY-MM-DD-HHmm.png`, so the quota, the export, the restore, the files folder and "move to a
+shared project" all work unchanged) and puts `![Drawing](/api/v1/attachments/<id>/<name>)` at the cursor
+(at the end when the text was never clicked into). The Draw button sits in the shared Markdown editor, so
+every field that uses it has it: descriptions, comments, notes, meeting notes, person notes.
+
+**The strokes live inside the PNG, not in a table.** The web app writes them as compact JSON
+(`{v:1,w,h,s:[[colour,size,eraser,[x,y,pressure,…]]]}`, whole numbers in page units) into a `tEXt`
+chunk with the keyword "Sloppanizer drawing", and reads them back to edit or copy. A `drawings` table
+would have needed export, restore and the copy into shared projects to learn about it, and a copied file
+would lose its strokes; inside the file they travel wherever the file goes. The server stores and serves
+the bytes as they are. A PNG without the chunk (a file renamed `drawing-x.png`) opens as a background to
+draw on; such a page is saved flat without strokes, so the next edit again starts from the whole picture
+and nothing is lost. The page is white, 1600 units on the long side (landscape on computers, portrait on
+a phone held upright); the eraser paints white.
+
+**Edit makes a new file, the old one stays.** "Edit drawing" shows under a drawing in a rendered
+description or note (anyone who can edit that text) and in your own comments (who may change the
+comment). Saving stores a new PNG and replaces the link target in the text (only whole `](…)` targets);
+the old file is kept: ids are never reused, an older version of the text, a copy in a shared project or
+another todo may still show it, and there is no attachment delete yet (the file manager, #37, is where
+unused files get cleaned up). Recent drawings (`GET /drawings`, the 12 newest attachments named
+`drawing-*.png`) show under the canvas as "Start from a copy": the copy loads into the canvas (undo goes
+back) and is stored as a new file.
+
+**Draw on your phone is a single-use capability, not a sign-in.** The dialog calls
+`POST /drawings/handoffs` (browser session only, also inside a shared project) and gets a 32-byte random
+token (base64url, 256 bits); the server keeps only its sha256 in `draw_handoffs` (auth-schema, never
+exported) with the account the drawing goes to (the shared project's when opened there), the user who
+opened it and their name for the file's author. The QR code holds `https://<web origin>/draw#<token>`:
+the token sits in the fragment, which browsers never send to a server, so it is not in any access log
+(Vercel's or ours) and not in a Referer. The phone's page needs no account; its two calls,
+`GET /draw-handoff` (does the link still work) and `POST /draw-handoff` (the PNG as the body, at most
+10 MB, PNG only by its bytes), send the token in the `X-Draw-Token` header, which the server's log
+redaction also covers. The token allows exactly that one upload into that one account, nothing else: it
+works for 10 minutes, once (the hash is cleared as the file is stored, in the same synchronous request),
+only while its user is active and still a member of the shared project, and ends at once when the
+dialog closes without a drawing (`DELETE /drawings/handoffs/{id}`). Unknown, used, expired and revoked
+tokens all get the same 404. The computer polls `GET /drawings/handoffs/{id}` every 1.5 s (no SSE in the
+app yet); only the user who opened it sees it, and once it says "received" it carries the attachment to
+insert. Expired tokens are cleared, and rows deleted an hour after expiry, by every hand-off call (no
+job). Limits: 10 links per user in 10 minutes, 30 phone calls per IP a minute; the file counts against
+the account's file limit like any upload. If the dialog is closed after the phone sent, the file stays
+stored but unlinked, like any upload removed from the text.
+
+**The canvas is hand-rolled** (Pointer Events, a few hundred lines, no library): `touch-action: none` on the
+canvas, the pen's pressure sets the width (mouse and finger draw at the size), coalesced events for
+smooth lines, and once a pen has touched the canvas, touches are ignored (palm rejection). Closing a
+dialog with an unsaved drawing asks first. The dialog and the phone page are separate lazy chunks; the
+main bundle only gains a few constants from the shared contract. The MCP server gets nothing new:
+drawings are image attachments like any other there.
+
+**Later:** editing an existing drawing on the phone (the hand-off would have to carry the strokes to the
+phone), drawing straight from the Write view of a field (edit works from the rendered text), a cleanup
+of drawings no text links any more (with the file manager).
