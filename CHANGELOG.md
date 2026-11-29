@@ -8,6 +8,13 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- MCP connectors (OAuth): access tokens last 1 day instead of 30; the client renews them with its refresh
+  token, which rotates on every use. A refresh token used again more than 60 seconds after its first use
+  ends the connection (it was copied), and so does a refresh while the account is disabled. Connections
+  made before keep working: their access token runs out on its old date and the next refresh gives
+  day-long ones. Under Settings, API tokens a connected app stays listed as active until the connection
+  ends. The consent page says when the app registered (security review L9, #45).
+
 ## 1.3.0 (2026-11-29)
 
 - Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person

@@ -555,3 +555,48 @@ drawings are image attachments like any other there.
 **Later:** editing an existing drawing on the phone (the hand-off would have to carry the strokes to the
 phone), drawing straight from the Write view of a field (edit works from the rendered text), a cleanup
 of drawings no text links any more (with the file manager).
+
+## 2026-11-29 MCP OAuth: day-long access tokens, refresh with reuse detection (security review L9, #45)
+
+The security review of 2026-11-28 (L9) found 30-day access tokens for OAuth-connected MCP clients. They
+now last **1 day** (`ACCESS_TTL_MS`). A day, not an hour: a stolen access token is good for at most a day,
+while a scheduled agent that runs a few times a day refreshes about once per day, so a refresh problem
+shows up within a day instead of hiding behind 30 days, without refreshing on nearly every run. It can go
+shorter later without touching clients. The grant still ends after **90 days without a refresh** (sliding,
+as before): the clients refresh on their own, so a shorter idle limit would only mean reconnecting a
+connector you use every few months.
+
+**Refresh tokens rotate on every use, and a reuse ends the grant.** Each issued refresh token is a row in
+`oauth_refresh_tokens` (sha256 only), replacing the single `oauth_grants.refresh_hash`. A token works
+while unused, and for **60 seconds after its first use**: a client whose answer got lost retries with the
+same token, and two requests that refresh at the same moment (several agent workers sharing one
+connector) both get an answer, each with its own next refresh token, all valid. The grace runs from the
+first use and does not restart. A used token that comes back after the grace was copied: the whole grant
+ends (`revoked_at`) and its access token is revoked with it, so the thief and the app both have to
+connect again (OAuth 2.1 4.3.1, RFC 9700 4.14.2). Unknown tokens are refused without ending anything.
+Used rows are kept to recognise a late reuse and deleted 90 days after use. The browser sessions keep
+their own two-slot scheme (`prev_refresh_hash`); the OAuth one needed more than one live token, because
+in the two-slot scheme a second refresh within the grace throws away the first answer's refresh token,
+and a client that stored that one would be cut off.
+
+**What ends a grant:** revoking its token under Settings, API tokens (as before); the revocation endpoint
+with its access token or any of its refresh tokens; connecting the same client again; 90 days without a
+refresh; a reuse after the grace; and a refresh while the account is disabled (the grant ends then, so
+enabling the account again needs a new connect, like browser sessions, which disabling signs out). While
+the account is disabled its access token already stops working (the API checks the account on every
+call).
+
+**The tokens page shows the connection, not the access token.** An idle connector's day-long access
+token expires between uses, which would have moved it under "Revoked and expired" with no way to
+disconnect it. `GET /tokens` now reports a connected app's token with the grant's end as `expiresAt`, and
+name checks count it as taken, so a new token cannot reuse a connected app's name.
+
+**Already-issued tokens keep their remaining life.** The migration moves each live grant's refresh token
+into the new table, unused, and leaves the access tokens alone: a 30-day token issued before this
+release expires on its own date, or when the client refreshes, after which it gets 1-day tokens. Cutting
+them short would have forced the claude.ai connector, the scheduled agent among them, through a
+re-authorisation for no gain over waiting at most 30 days.
+
+**The consent page says when the app registered** ("It registered here just now"), the second half of
+the review's suggestion: a client registered long ago that you did not just add, or one you did not
+expect at all, stands out. Dynamic registration stays open (MCP clients need it).

@@ -213,9 +213,12 @@ Clients that sign in with OAuth (claude.ai custom connectors on web, desktop and
 need only the URL: add `https://organizerapi.omeldar.cloud/api/v1/mcp` as a connector and sign in. The client
 registers itself (`/oauth/register`, RFC 7591), the browser shows the consent page of the web app
 (`/oauth/authorize`: pick the account and read or read and change; needs a sign-in within the last 10 minutes),
-and the client gets a refresh token (90 days, rotated on use) and an access token (30 days). The access token is
-an API token named after the client: it shows under Settings, API tokens, and revoking it there disconnects the
-client. Connecting the same client again replaces its old grant. Discovery: `/.well-known/oauth-protected-resource`
+and the client gets an access token (1 day) and a refresh token that rotates on every use. The client renews the
+access token itself; the connection ends when it was not refreshed for 90 days. A used refresh token still works
+for 60 seconds (a lost answer, two refreshes at once); used again after that it counts as copied and the
+connection ends, so the client has to connect again. The access token is an API token named after the client: it
+shows under Settings, API tokens (as active until the connection ends), and revoking it there disconnects the
+client, as does disabling the account. Connecting the same client again replaces its old grant. Discovery: `/.well-known/oauth-protected-resource`
 and `/.well-known/oauth-authorization-server`.
 
 ### Local stdio

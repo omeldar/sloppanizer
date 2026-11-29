@@ -2,12 +2,14 @@ import { SCHEMA_BASE } from "@organizer/shared";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Db, MIGRATIONS_DIR, openDb, SINGLE_USER_DATA_DIR, schemaVersion } from "../src/db/index.ts";
 import { ID_TABLES } from "../src/db/schema.ts";
+import { createOAuth } from "../src/services/oauth.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -87,6 +89,7 @@ function userTables(sqlite: Database.Database): string[] {
     "login_throttle",
     "oauth_clients",
     "oauth_grants",
+    "oauth_refresh_tokens",
     "calendar_feeds",
     "ai_settings",
     "spaces",
@@ -122,9 +125,9 @@ describe("baseline migration", () => {
   it("counts on from the single-user versions, so every single-user export (8 or lower) is older", () => {
     const { db } = freshDb();
     // The baseline (9), then one per migration: 0001 oauth, 0002 planner and links, 0003 calendar feed, 0004 ai
-    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings.
-    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 19);
-    expect(schemaVersion(db)).toBe(27);
+    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings, 0019 oauth refresh tokens.
+    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 20);
+    expect(schemaVersion(db)).toBe(28);
   });
 
   it("gives every user table an account_id and every id table the key (account_id, id)", () => {
@@ -415,6 +418,54 @@ describe("todo series migration", () => {
     // Deleting the todo deletes its repeat.
     sqlite.exec("DELETE FROM todos WHERE account_id = 1 AND id = 1");
     expect(countOf(sqlite, "series")).toBe(2);
+    sqlite.close();
+  });
+});
+
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+
+describe("oauth refresh tokens migration", () => {
+  it("moves the refresh token of every live grant, so connected apps keep refreshing", () => {
+    const file = tempFile();
+    const old = new Database(file);
+    old.pragma("foreign_keys = ON");
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0019_oauth_refresh_tokens") });
+    const later = "2026-12-01T10:00:00.000Z";
+    const raw = `spz_${"a".repeat(40)}`;
+    old.exec(`
+      INSERT INTO accounts (id, username, display_name, time_zone, status, webauthn_user_id, created_at, updated_at)
+        VALUES (1, 'anna', 'Anna', 'UTC', 'active', 'w-anna', '${T}', '${T}');
+      INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES ('c1', 'Claude', '[]', '${T}');
+      INSERT INTO api_tokens (id, account_id, name, prefix, token_hash, scope, created_at, expires_at)
+        VALUES (1, 1, 'Claude', 'spz_aaaaaaaa', '${sha(raw)}', 'write', '${T}', '${later}'),
+               (2, 1, 'Claude 2', 'spz_bbbbbbbb', 'x', 'write', '${T}', '${later}');
+      INSERT INTO oauth_grants (id, account_id, client_id, token_id, refresh_hash, scope, created_at, expires_at)
+        VALUES (1, 1, 'c1', 1, '${sha("live-refresh")}', 'write', '${T}', '2027-01-30T10:00:00.000Z');
+      INSERT INTO oauth_grants (id, account_id, client_id, token_id, refresh_hash, scope, created_at, expires_at, revoked_at)
+        VALUES (2, 1, 'c1', 2, '${sha("ended-refresh")}', 'write', '${T}', '2027-01-30T10:00:00.000Z', '${T}');
+    `);
+    old.close();
+
+    const db = openDb(file);
+    const sqlite = db.$client;
+    expect(sqlite.prepare("SELECT hash, grant_id, used_at FROM oauth_refresh_tokens").all()).toEqual([
+      { hash: sha("live-refresh"), grant_id: 1, used_at: null },
+    ]);
+    const columns = (
+      sqlite.prepare("SELECT name FROM pragma_table_info('oauth_grants')").all() as {
+        name: string;
+      }[]
+    ).map((c) => c.name);
+    expect(columns).not.toContain("refresh_hash");
+    // The 30-day access token keeps its expiry; the old refresh token gives a day-long one.
+    expect(sqlite.prepare("SELECT expires_at FROM api_tokens WHERE id = 1").get()).toEqual({
+      expires_at: later,
+    });
+    const oauth = createOAuth(db, () => new Date("2026-11-10T10:00:00.000Z"));
+    const answer = oauth.refresh({ refresh_token: "live-refresh", client_id: "c1" });
+    expect(answer.expires_in).toBe(24 * 60 * 60);
+    expect(() => oauth.refresh({ refresh_token: "ended-refresh" })).toThrow(/refresh token/);
+    expect(sqlite.pragma("foreign_key_check")).toEqual([]);
     sqlite.close();
   });
 });
