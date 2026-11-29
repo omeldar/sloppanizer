@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0a6686ea-918a-4807-8e90-b2b1e0cdd920",
+  "id": "af8816e7-6668-4089-910f-2c255c45bfaa",
   "prevId": "8a5281a3-700f-4804-8b55-b38a7e54d102",
   "tables": {
     "accounts": {
@@ -491,128 +491,6 @@
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "draw_handoffs": {
-      "name": "draw_handoffs",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "creator_id": {
-          "name": "creator_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "attachment_id": {
-          "name": "attachment_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "draw_handoffs_token_hash_unique": {
-          "name": "draw_handoffs_token_hash_unique",
-          "columns": [
-            "token_hash"
-          ],
-          "isUnique": true
-        },
-        "draw_handoffs_expires_idx": {
-          "name": "draw_handoffs_expires_idx",
-          "columns": [
-            "expires_at"
-          ],
-          "isUnique": false
-        },
-        "draw_handoffs_creator_idx": {
-          "name": "draw_handoffs_creator_idx",
-          "columns": [
-            "creator_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "draw_handoffs_account_id_accounts_id_fk": {
-          "name": "draw_handoffs_account_id_accounts_id_fk",
-          "tableFrom": "draw_handoffs",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "draw_handoffs_creator_id_accounts_id_fk": {
-          "name": "draw_handoffs_creator_id_accounts_id_fk",
-          "tableFrom": "draw_handoffs",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "creator_id"
           ],
           "columnsTo": [
             "id"
@@ -3784,6 +3662,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -3802,6 +3687,15 @@
             "todo_id"
           ],
           "isUnique": false
+        },
+        "time_blocks_member_idx": {
+          "name": "time_blocks_member_idx",
+          "columns": [
+            "member_id",
+            "account_id",
+            "start_at"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -3811,6 +3705,19 @@
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "time_blocks_member_id_accounts_id_fk": {
+          "name": "time_blocks_member_id_accounts_id_fk",
+          "tableFrom": "time_blocks",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "member_id"
           ],
           "columnsTo": [
             "id"

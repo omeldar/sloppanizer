@@ -8,6 +8,28 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person
+  note draws as a diagram, in the light or dark theme. One that does not parse shows its text and a short
+  error line. The renderer loads only on a page with a diagram (S5#16).
+- Lists (Next up, Inbox, projects, also in shared projects' tabs): the checkbox selects a todo instead of
+  marking it done. A bar over the list then changes all selected todos at once: done, status, priority,
+  move to a project or the Inbox, add or remove labels, requested by (replaces it, after a warning naming
+  what gets overwritten), add contacts, planned day, due date, and in a shared project the assignee. Each
+  change shows what it did, with Undo. Shift-click selects a range, `v` selects the cursor row, `Esc`
+  clears. Marking one todo done is the round button at the end of its title line, or `x` as before
+  (S5#14).
+- API: `POST /todos/bulk` also takes `labels`, `requestedBy`, `addRequestedBy`, `removeRequestedBy`,
+  `contacts`, `addContacts`, `removeContacts` and `assignee`; the MCP `bulk_update` takes the people
+  fields (S5#14).
+- Shared projects in your own planner and Week view (S5#13): the planner's todo search finds the todos of
+  your shared projects, and you plan them (time or a day) next to your own, each marked with its project
+  and opening in its project's tab. Planning a todo nobody is on (a block, or a planned day in the Week view,
+  the todo's Planned field or MCP) assigns it to you; someone else's stays theirs and the toast says so.
+  Your time in shared projects shows in the planner, today's plan, Statistics ("<project> (shared)") and the
+  calendar feed; the Day row, To plan and the Week view list the shared todos assigned to you, and Search
+  lists matching todos of your shared projects. In a project's own tab every member's time shows with whose
+  it is; leaving a project deletes your time there. MCP: `plan_time` takes `S7#12`, `list_plan` lists
+  `block S7:5`, `move_block` and `delete_block` take it.
 - Draw: every Markdown field (todo descriptions, comments, notes) has a Draw button next to Attach file.
   It opens a canvas for mouse, finger or pen (with pressure): six colours, four sizes, eraser, undo, redo
   and clear on a white page, also on phones and in the dark theme. Insert stores the drawing as a PNG and
@@ -31,6 +53,11 @@ app shows "Sloppanizer is updating".
 - Notifications open the todo where it lives, from any tab: an own todo opened from a shared project's tab
   went to "this todo does not exist" (it was looked up in the shared project); it now opens your own tab,
   and a shared project's todo opens that project's tab, also from another shared project (S5#19).
+- Settings, Files: every uploaded file with its size, age and where it is linked from, a filter for files
+  not used anywhere, and Delete (asks first, frees the space at once). Open it from Settings ("Manage
+  files"), the command palette or `/settings/files`. API: `GET /attachments`, `DELETE /attachments/{id}`
+  (browser session only) (S5#11).
+- Files are limited to 1 GB per account by default (was 2 GB; `SLOPPANIZER_FILES_LIMIT_MB`) (S5#11).
 
 ## 1.2.1 (2026-11-27)
 
