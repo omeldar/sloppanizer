@@ -18,6 +18,8 @@ export interface StripSource {
   name: string;
   color: string;
   href: string;
+  /** Its number in that project, e.g. "S7#3": a shared project numbers its todos on its own (S5#22). */
+  ref?: string;
 }
 
 export interface StripRowProps {
@@ -119,76 +121,79 @@ export function StripRow({
             // The click carries shift (range selection); change events do not.
             readOnly
             onClick={(event) => onCheck(event.shiftKey)}
-            aria-label={source ? `Select "${todo.title}"` : `Select #${todo.id}`}
+            aria-label={source ? `Select ${source.ref ?? `"${todo.title}"`}` : `Select #${todo.id}`}
           />
         )}
       </span>
-      <span className={styles.id}>{source ? "" : `#${todo.id}`}</span>
+      <span className={styles.id}>{source ? (source.ref ?? "") : `#${todo.id}`}</span>
       <span className={styles.main}>
-        <span className={styles.line}>
-          {editingTitle ? (
-            <TitleEditor initial={todo.title} onSave={onTitleSave} onCancel={onTitleCancel} />
-          ) : source ? (
-            // Another tab (the shared project's own), so a full page load.
-            <a href={source.href} className={styles.title}>
-              {todo.title}
-            </a>
-          ) : (
-            <Link to="/todos/$id" params={{ id: String(todo.id) }} className={styles.title}>
-              {todo.title}
-            </Link>
-          )}
-          {todo.actionNeeded && (
-            <span
-              className={styles.actionNeeded}
-              title={
-                todo.actionNeeded.reason ? `Action needed: ${todo.actionNeeded.reason}` : "Action needed"
-              }
-            >
-              Action needed
-            </span>
-          )}
-          {(source || todo.labels.length > 0 || todo.requestedBy.length > 0 || todo.assignee) && (
-            <span className={styles.tags}>
-              {source && (
-                <span className={styles.source} title={`From the shared project ${source.name}`}>
-                  <span className={styles.swatch} style={{ "--swatch": source.color } as CSSProperties} />
-                  from {source.name}
-                </span>
-              )}
-              {todo.labels.map((label) => (
-                <LabelPill key={label.id} name={label.name} color={label.color} />
-              ))}
-              {todo.requestedBy.length > 0 && (
-                <span className={styles.people}>
-                  from {todo.requestedBy.map((p) => p.displayName).join(", ")}
-                </span>
-              )}
-              {/* In your own list a shared todo is always yours; the project's own lists say whose. */}
-              {todo.assignee && !source && (
-                <span className={styles.assignee} title={`Assigned to ${todo.assignee.name}`}>
-                  @{todo.assignee.username}
-                </span>
-              )}
-            </span>
-          )}
-          <DoneButton done={done || collapsing} label={doneLabel(todo, done, source)} onClick={toggle} />
-        </span>
-        {(visibleReasons.length > 0 || hasFacts(todo)) && (
-          <span className={styles.reasons}>
-            <TodoFacts todo={todo} />
-            {visibleReasons.map((reason) => (
+        <span className={styles.text}>
+          <span className={styles.line}>
+            {editingTitle ? (
+              <TitleEditor initial={todo.title} onSave={onTitleSave} onCancel={onTitleCancel} />
+            ) : source ? (
+              // Another tab (the shared project's own), so a full page load.
+              <a href={source.href} className={styles.title}>
+                {todo.title}
+              </a>
+            ) : (
+              <Link to="/todos/$id" params={{ id: String(todo.id) }} className={styles.title}>
+                {todo.title}
+              </Link>
+            )}
+            {todo.actionNeeded && (
               <span
-                key={reason.kind}
-                className={styles.reason}
-                data-kind={reason.kind}
-                title={`${reason.points} points`}
+                className={styles.actionNeeded}
+                title={
+                  todo.actionNeeded.reason ? `Action needed: ${todo.actionNeeded.reason}` : "Action needed"
+                }
               >
-                {reason.label}
+                Action needed
               </span>
-            ))}
+            )}
+            {(source || todo.labels.length > 0 || todo.requestedBy.length > 0 || todo.assignee) && (
+              <span className={styles.tags}>
+                {source && (
+                  <span className={styles.source} title={`From the shared project ${source.name}`}>
+                    <span className={styles.swatch} style={{ "--swatch": source.color } as CSSProperties} />
+                    from {source.name}
+                  </span>
+                )}
+                {todo.labels.map((label) => (
+                  <LabelPill key={label.id} name={label.name} color={label.color} />
+                ))}
+                {todo.requestedBy.length > 0 && (
+                  <span className={styles.people}>
+                    from {todo.requestedBy.map((p) => p.displayName).join(", ")}
+                  </span>
+                )}
+                {/* In your own list a shared todo is always yours; the project's own lists say whose. */}
+                {todo.assignee && !source && (
+                  <span className={styles.assignee} title={`Assigned to ${todo.assignee.name}`}>
+                    @{todo.assignee.username}
+                  </span>
+                )}
+              </span>
+            )}
           </span>
-        )}
+          {(visibleReasons.length > 0 || hasFacts(todo)) && (
+            <span className={styles.reasons}>
+              <TodoFacts todo={todo} />
+              {visibleReasons.map((reason) => (
+                <span
+                  key={reason.kind}
+                  className={styles.reason}
+                  data-kind={reason.kind}
+                  title={`${reason.points} points`}
+                >
+                  {reason.label}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+        {/* Beside both lines, so it stays in the middle of a row with reasons too (S5#22). */}
+        <DoneButton done={done || collapsing} label={doneLabel(todo, done, source)} onClick={toggle} />
       </span>
       <span
         className={styles.comments}

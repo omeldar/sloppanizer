@@ -1,4 +1,6 @@
 import {
+  type BulkPatch,
+  BulkUpdateResult,
   type CreateFeedback,
   MovedTodo,
   type MoveTodo,
@@ -140,6 +142,23 @@ export function useSetSharedStatus() {
       Promise.all([invalidateTodoViews(client), client.invalidateQueries({ queryKey: spacesKey })]),
   });
 }
+
+/**
+ * One change to several todos of one shared project from your own tab (the selection in "Assigned to
+ * you", S5#22): the project's own bulk call, like its own tab would send it.
+ */
+export function useSharedBulkUpdate() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ spaceId, ids, patch }: { spaceId: number; ids: number[]; patch: BulkPatch }) =>
+      api(BulkUpdateResult, "/todos/bulk", { method: "POST", body: { ids, patch }, space: spaceId }),
+    onSettled: () =>
+      Promise.all([invalidateTodoViews(client), client.invalidateQueries({ queryKey: spacesKey })]),
+  });
+}
+
+/** How a todo of a shared project is named outside it: S7#12 (its number counts per project). */
+export const sharedRef = (spaceId: number, todoId: number): string => `S${spaceId}#${todoId}`;
 
 /**
  * Changes a todo of a shared project from your own tab (its status, its planned day), through that

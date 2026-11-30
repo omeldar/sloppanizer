@@ -609,3 +609,21 @@ the `image` job needs `check`, so nothing is published past it. Dev-only package
 don't fail the build; moderate and low advisories are left to the next bump. A fix is a non-major bump or
 an override in `pnpm-workspace.yaml` with a comment (as for esbuild). `minimumReleaseAge: 4320` was already
 set here, so nothing changes there.
+
+## 2026-11-30 "Assigned to you" rows get their number and the selection box back (S5#22)
+
+omerovie reported that todos of a shared project on Next up show an empty start of the row (no box, no
+number) while their own todos have both, and that the round done button is not in the middle of the row.
+
+**The number is `S7#3`.** A bare `#3` would read as your own todo 3, which is why the column stayed empty;
+the server, MCP and notifications already name shared todos `S<project>#<number>`, so the strip does too.
+
+**The box selects, as everywhere else.** The 2026-11-27 decision left the box out because one bulk call
+reaches one account. "Assigned to you" now groups the selection by project and sends one `POST /todos/bulk`
+per project (through that project, like its own tab), with one Undo for all. Its bar offers what makes
+sense across projects: Done, Status and Priority. Labels, people, projects and dates belong to each
+project, so those stay in its own tab. Selection is the section's own (Esc clears it), like each list's.
+
+**The done button sits beside the text block, not inside the title line.** It ended the title line, so a
+row with a second line (reasons such as "overdue") had it about 9 px above the row's middle. The title line
+and the reasons now share a column, and the button is centred next to it; one-line rows look the same.

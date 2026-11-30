@@ -118,20 +118,32 @@
 
 .id {
   align-self: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
+/* The text (title line, reasons) and the done button beside it, in the middle of the row (S5#22). */
 .main {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 12px 6px 0;
+}
+
+.text {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   justify-content: center;
   /* 2px plus the pixel of room in .tags: pills still sit 3px above the reasons. */
   gap: 2px;
   min-width: 0;
-  padding: 6px 12px 6px 0;
 }
 
 .line {
@@ -436,7 +448,6 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-left: auto;
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-round);

@@ -81,6 +81,46 @@ describe("Assigned to you", () => {
     expect(listed && headersOf(listed)["x-sloppanizer-space"]).toBeUndefined();
   });
 
+  it("shows each todo's number in its project and changes the selected ones there (S5#22)", async () => {
+    const other: Space = { ...space, id: 9, name: "Garden", projectSlug: "garden" };
+    const fence = makeTodo({ id: 3, title: "Paint fence", assignee: van.assignee });
+    const calls = mockApi((call) => {
+      const { method, path } = call;
+      if (path.endsWith("/spaces")) return { body: [space, other] };
+      if (path.includes("/next")) {
+        const inGarden = headersOf(call)["x-sloppanizer-space"] === "9";
+        return { body: { ...next, items: [{ todo: inGarden ? fence : van, score: 40, reasons: [] }] } };
+      }
+      if (method === "POST" && path.endsWith("/todos/bulk")) return { body: { updated: [] } };
+      return { status: 404, body: { error: { code: "not_found", message: "no" } } };
+    });
+    renderWithApp(
+      <AccountProvider account={anna}>
+        <AssignedToYou />
+      </AccountProvider>,
+    );
+    const section = await screen.findByRole("region", { name: "Assigned to you" });
+    // Both are #3 in their own project; the number says which project.
+    expect(await within(section).findByText("S7#3")).toBeTruthy();
+    expect(await within(section).findByText("S9#3")).toBeTruthy();
+
+    await userEvent.click(within(section).getByRole("checkbox", { name: "Select S7#3" }));
+    const bar = within(section).getByRole("toolbar", { name: "Selected shared todos" });
+    expect(within(bar).getByText("1 selected")).toBeTruthy();
+    await userEvent.click(within(bar).getByRole("button", { name: "Select all 2" }));
+    expect(within(bar).getByText("2 selected")).toBeTruthy();
+    await userEvent.click(within(bar).getByRole("button", { name: "Done" }));
+
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/todos/bulk"))).toHaveLength(2));
+    const bulk = calls.filter((c) => c.path.endsWith("/todos/bulk"));
+    // One call per project, each through that project.
+    expect(bulk.map((c) => headersOf(c)["x-sloppanizer-space"]).toSorted()).toEqual(["7", "9"]);
+    for (const call of bulk) expect(call.body).toEqual({ ids: [3], patch: { status: "done" } });
+    await waitFor(() =>
+      expect(within(section).queryByRole("toolbar", { name: "Selected shared todos" })).toBeNull(),
+    );
+  });
+
   it("shows nothing without shared projects", async () => {
     const calls = mockApi(() => ({ body: [] }));
     renderWithApp(

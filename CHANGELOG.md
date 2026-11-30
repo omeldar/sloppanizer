@@ -8,6 +8,11 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Next up, "Assigned to you": each todo of a shared project shows its number in that project (`S7#3`) and has
+  its selection box. Selected ones get a bar with Done, Status and Priority, sent to each project as one
+  bulk change, with Undo (S5#22).
+- Lists: the round done button sits in the middle of its row also when the row has a second line (reasons
+  such as "overdue"), instead of on the title line (S5#22).
 - MCP connectors (OAuth): access tokens last 1 day instead of 30; the client renews them with its refresh
   token, which rotates on every use. A refresh token used again more than 60 seconds after its first use
   ends the connection (it was copied), and so does a refresh while the account is disabled. Connections
