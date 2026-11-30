@@ -148,6 +148,10 @@ Settings (environment of the service, all optional): `ORGANIZER_PORT` (4711), `O
   Assignees there: `assignee` (a member's username, `null` clears it) on `POST`/`PATCH /api/v1/todos`, and
   `assignee=me|none|<username>` on `GET /api/v1/todos` and `GET /api/v1/next`.
 - Feedback: `POST /api/v1/feedback` (`{ kind: "bug" | "feature", title, description? }`).
+- Reports from other websites: `POST /api/v1/intake` with an intake key in the body (no other auth), and
+  `GET`/`POST /api/v1/intake-keys`, `DELETE /api/v1/intake-keys/{id}` to manage the keys (browser session
+  only; Settings, **Intake keys**). A key adds a report as a todo to one project and can do nothing else.
+  Limits, the form to copy and why reports never get the `agent` label: [docs/INTAKE.md](docs/INTAKE.md).
 - Users: `GET /api/v1/users?q=` finds users; `{ username }` works wherever a person reference does.
 - Statistics: `GET /api/v1/stats/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` (at most a year).
 - Repeating todos: `GET /api/v1/todos/recurring`; planned time that repeats with one:

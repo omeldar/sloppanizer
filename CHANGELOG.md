@@ -8,6 +8,12 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Intake keys: your other websites can send bug reports and feature requests into one of your projects.
+  Under Settings, Intake keys, a key is made for one project, a site name (label `source::<site>`), the
+  sites that may use it from a browser and a limit per hour; it is shown once and can be revoked. Sites post
+  to `POST /api/v1/intake` (no sign-in, the key in the body); the key can only add a todo to its project.
+  10 reports per 10 minutes per IP, size limits, a hidden bot field. The visitor's text is kept as plain
+  text, and reports never get the `agent` label. Form to copy and API: `docs/INTAKE.md` (#60).
 - Bug reports and feature requests: when one is marked done (in the app, in bulk or through MCP), the
   user who sent it gets a notification in the bell, which opens what they sent: title, description (as
   plain text, as they wrote it, even if it was edited since), the page and the time. The link to the
