@@ -174,3 +174,41 @@ li[data-kind="action_needed"] .line {
     color: var(--text);
   }
 }
+
+/* A done report (S5#21) is a button that opens what the user sent. */
+button.item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+li[data-kind="report_done"] .line {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.reportTitle {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Exactly as written: line breaks kept, nothing rendered as Markdown. */
+.reportText {
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--text-2);
+}
+
+.reportNone,
+.reportMeta {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}

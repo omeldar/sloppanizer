@@ -627,3 +627,37 @@ project, so those stay in its own tab. Selection is the section's own (Esc clear
 **The done button sits beside the text block, not inside the title line.** It ended the title line, so a
 row with a second line (reasons such as "overdue") had it about 9 px above the row's middle. The title line
 and the reasons now share a column, and the button is centred next to it; one-line rows look the same.
+
+## 2026-11-30 Telling the sender when their report is done (S5#21)
+
+Eldar asked that a user who sent a bug report or feature request hears when it is set to done, with the
+title and description they sent readable again.
+
+**The link is a table, not the footer.** `feedback_reports` (migration 0020) holds, per todo the report
+form made in the Sloppanizer project, the sender's account and what they sent (kind, title, description,
+page, time). The "Sent by … (@username)" line stays in the description for the admins, but nothing reads
+it back. The row belongs to the Sloppanizer project's account (`account_id`, cascades with the todo) and
+points at the sender with `reporter_id` (cascades with their account). Reports sent before the migration
+are linked once, by the migration, through the requester person the form set (a person that is a user),
+and only where the form's "(@username)" line names that same user; their text is what stands above the
+form's `---` line, the page is not recovered.
+
+**Their words, not the current todo.** Admins rename and rewrite reports while working on them. The
+notification shows what the user sent, so they recognise it, kept as plain text (shown with its line
+breaks, never rendered as Markdown).
+
+**A notification kind of its own, readable without the project.** `report_done` is made when the todo
+goes from any other status to done, by any path that changes a todo (the todo page, a bulk change, MCP
+`mark_done`), and again if it is reopened and done again. Senders are usually not members of the
+Sloppanizer project, so the listing keeps these notifications (it drops others of projects you cannot
+open) and carries the report itself (`report` on the notification). In the bell it opens a dialog with
+the report, not the todo. As for every notification, a sender's own browser change is not notified, and
+a disabled sender gets nothing. A report moved into another project is closed as part of the move, which
+is not "done" for the sender and notifies nobody.
+
+**Only the in-app bell.** Sloppanizer has no e-mail or push channel; adding one would mean a provider,
+so it is left out.
+
+**Release:** the server must be newer than the web app that shows it (a new notification kind and field):
+a minor release (1.4.0). Until the web app is reloaded after the server update, an old tab may fail to
+read the notification list; the "reload" banner covers it.

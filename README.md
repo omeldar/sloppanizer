@@ -30,7 +30,9 @@ they sat untouched, and tells you why each one is where it is.
   A free slot can also become a one-time meeting (Plan time, Meeting): a name and the people in it.
 - Notifications (the bell): assigned to a shared todo, @mentioned in a comment, comments on your todos,
   and todos marked "action needed" (a marker with a reason, set by an assistant's run or anyone, shown
-  until removed; filter lists by it, Next up shows them first).
+  until removed; filter lists by it, Next up shows them first). When a bug report or feature request you
+  sent (Feedback, or "report a bug / request a feature" in the status bar) is marked done, the bell tells
+  you and shows what you sent, as you wrote it.
 - Meetings: repeating or once, with the people in them (from People; a new name is added there). Their
   time counts in Statistics, also per person ("In meetings with whom").
   Settings, Calendar feed gives a secret link to subscribe to in Google Calendar, Apple Calendar or Outlook.

@@ -16,7 +16,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { accounts, spaceMembers, spaces } from "../db/auth-schema.ts";
 import type { Db } from "../db/index.ts";
-import { labels } from "../db/schema.ts";
+import { feedbackReports, labels } from "../db/schema.ts";
 import { ApiError } from "../http/errors.ts";
 import { type AccountRow, deleteAccount, getAccount, newWebauthnUserId } from "./accounts.ts";
 import type { Ctx, Tx } from "./context.ts";
@@ -430,7 +430,8 @@ export function deleteOrphanSpaces(db: Db, config: Config): number {
 
 /**
  * A bug report or feature request from any user: a todo in the Sloppanizer project with the kind's label
- * and the sender as its requester (a person named "First Last", or the username).
+ * and the sender as its requester (a person named "First Last", or the username). A feedback_reports row
+ * links the todo to the sender's account, so they hear when it is done (S5#21).
  */
 export function submitFeedback(
   db: Db,
@@ -454,15 +455,30 @@ export function submitFeedback(
   ]
     .join("\n")
     .trim();
-  const todo = createTodo(ctx, name, {
-    title: input.title,
-    descriptionMd: details,
-    projectId: project?.id ?? null,
-    labels: [FEEDBACK_LABELS[input.kind].name],
-    // The sender as a linked person ("First Last", or the username).
-    requestedBy: [{ username: sender.username }],
+  return db.transaction((tx) => {
+    const todo = createTodo(ctx, name, {
+      title: input.title,
+      descriptionMd: details,
+      projectId: project?.id ?? null,
+      labels: [FEEDBACK_LABELS[input.kind].name],
+      // The sender as a linked person ("First Last", or the username).
+      requestedBy: [{ username: sender.username }],
+    });
+    // Who sent it and what they wrote, for the notification when it is done (S5#21).
+    tx.insert(feedbackReports)
+      .values({
+        accountId: spaceId,
+        todoId: todo.id,
+        reporterId: sender.id,
+        kind: input.kind,
+        title: todo.title,
+        description: input.description?.trim() ?? "",
+        page: input.page?.trim() || null,
+        createdAt: clock().toISOString(),
+      })
+      .run();
+    return { id: todo.id };
   });
-  return { id: todo.id };
 }
 
 /** Users matching the search (username or name), to add as a person; never the caller or a space. */

@@ -1,4 +1,10 @@
-import { MARK_KINDS, MEETING_TYPES, NOTIFICATION_KINDS, PERSON_ROLES } from "@organizer/shared";
+import {
+  FEEDBACK_KINDS,
+  MARK_KINDS,
+  MEETING_TYPES,
+  NOTIFICATION_KINDS,
+  PERSON_ROLES,
+} from "@organizer/shared";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -817,9 +823,46 @@ export const notifications = sqliteTable(
       columns: [t.todoAccountId, t.todoId],
       foreignColumns: [todos.accountId, todos.id],
     }).onDelete("cascade"),
-    check("notifications_kind_check", sql`${t.kind} IN ('assigned','mentioned','commented','action_needed')`),
+    check(
+      "notifications_kind_check",
+      sql`${t.kind} IN ('assigned','mentioned','commented','action_needed','report_done')`,
+    ),
     index("notifications_recipient_idx").on(t.recipientId, t.createdAt),
     index("notifications_todo_idx").on(t.todoAccountId, t.todoId),
+  ],
+);
+
+/**
+ * Who sent a bug report or feature request (S5#21), and what they sent: one row per todo the report form
+ * made in the Sloppanizer project. When the todo is marked done, the reporter gets a "report_done"
+ * notification with this title and description, as they wrote them (admins may edit the todo since).
+ * The link is a real reference, not the "Sent by" line of the description.
+ */
+export const feedbackReports = sqliteTable(
+  "feedback_reports",
+  {
+    /** The Sloppanizer project's account (where the todo lives). */
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    todoId: integer("todo_id").notNull(),
+    reporterId: integer("reporter_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: FEEDBACK_KINDS }).notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    page: text("page"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.todoId] }),
+    foreignKey({
+      name: "feedback_reports_todo_fk",
+      columns: [t.accountId, t.todoId],
+      foreignColumns: [todos.accountId, todos.id],
+    }).onDelete("cascade"),
+    index("feedback_reports_reporter_idx").on(t.reporterId),
   ],
 );
 

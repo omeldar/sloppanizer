@@ -631,4 +631,33 @@ describe("action needed and notifications (S5#6)", () => {
     ]);
     expect(notificationsText({ unreadCount: 0, items: [] }, ctx.timeZone)).toBe("No notifications.");
   });
+
+  it("names a done report by what the user sent (S5#21)", () => {
+    const line = notificationsText(
+      {
+        unreadCount: 1,
+        items: [
+          {
+            id: 3,
+            kind: "report_done",
+            actor: "root",
+            excerpt: "",
+            todo: { id: 22, title: "Board: drag to Done", status: "done", ref: "S5#22" },
+            space: { id: 5, name: "Sloppanizer" },
+            report: {
+              kind: "bug",
+              title: "Board drops cards",
+              description: "",
+              page: "/board",
+              sentAt: "2026-11-10T09:00:00.000Z",
+            },
+            createdAt: "2026-11-11T13:05:00.000Z",
+            readAt: null,
+          },
+        ],
+      },
+      ctx.timeZone,
+    ).split("\n")[1];
+    expect(line).toBe('* 11.11.2026 14:05 | Bug report "Board drops cards" | root marked your report done');
+  });
 });
