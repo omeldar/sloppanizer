@@ -8,6 +8,13 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Bug reports and feature requests: when one is marked done (in the app, in bulk or through MCP), the
+  user who sent it gets a notification in the bell, which opens what they sent: title, description (as
+  plain text, as they wrote it, even if it was edited since), the page and the time. The link to the
+  sender is stored with the report (new table `feedback_reports`, migration 0020), not read from the
+  "Sent by" line. Reports sent before this release are linked by the migration through the requester the
+  form set (their page is not recovered). MCP `list_notifications` lists them as `Bug report "<title>"`
+  (S5#21).
 - MCP connectors (OAuth): access tokens last 1 day instead of 30; the client renews them with its refresh
   token, which rotates on every use. A refresh token used again more than 60 seconds after its first use
   ends the connection (it was copied), and so does a refresh while the account is disabled. Connections
