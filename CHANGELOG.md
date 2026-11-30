@@ -8,6 +8,14 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.3.1 (2026-11-30)
+
+- Next up, "Assigned to you": each todo of a shared project shows its number in that project (`S7#3`) and has
+  its selection box. Selected ones get a bar with Done, Status and Priority, sent to each project as one
+  bulk change, with Undo (S5#22).
+- Lists: the round done button sits in the middle of its row also when the row has a second line (reasons
+  such as "overdue"), instead of on the title line (S5#22).
+
 ## 1.3.0 (2026-11-29)
 
 - Mermaid diagrams: a ```` ```mermaid ```` block in a todo description, comment, note, meeting note or person
