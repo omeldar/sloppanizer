@@ -8,6 +8,18 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Projects page (S5#23): "Projects" in the sidebar (or `/projects`, or Manage projects in the palette) lists
+  every project with its address, open todos and active intake keys, with New project, Archive and Restore
+  (archived ones folded away), and your shared projects with your role and Share and settings. Each project
+  has a settings page (`/projects/<slug>/settings`, from its row, its page's Settings button or the sidebar
+  menu): name, address (the slug; the page follows a new one), description and color; its intake keys
+  (only that project's, made for it without choosing, changed or revoked there); Archive or Restore; and
+  Delete, which names what happens (todos to the Inbox, notes without a project, intake keys deleted) and
+  asks to type the project's name first.
+- Intake keys can be changed (S5#23): "Change" on a key edits its name, the sites that may use it and its
+  limit per hour, without a new key, on the project's settings page and under Settings, Intake keys. API:
+  `PATCH /api/v1/intake-keys/{id}` (browser session only); a revoked key answers 409, and its project and
+  site name cannot be changed.
 - Intake keys: your other websites can send bug reports and feature requests into one of your projects.
   Under Settings, Intake keys, a key is made for one project, a site name (label `source::<site>`), the
   sites that may use it from a browser and a limit per hour; it is shown once and can be revoked. Sites post

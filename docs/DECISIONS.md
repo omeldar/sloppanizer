@@ -704,3 +704,37 @@ todos labelled `agent`. A report must never start autonomous work by itself, so 
 **Own projects only for now.** Keys are made for the account's own projects. Reports into a shared project,
 a notification when a report arrives, and an edit form for a key's sites and limit (today: revoke and make
 a new one) are follow-ups.
+
+## 2026-11-30 One page for projects, intake keys per project (S5#23)
+
+Eldar asked for a page to create, update and delete projects, with the intake keys of #60 configurable
+there per project.
+
+**Extend, not a second set of forms.** The API already had create, update (name, slug, description, color,
+archive) and delete; the app only had New project and Edit project (name, description, color). The new
+`/projects` page lists them and links each to `/projects/<slug>/settings`, which holds everything about one
+project. The sidebar's "Projects" heading opens the page, and the existing dialogs stay for quick edits.
+`/projects/<slug>/settings` cannot clash with a project page, and `/projects` itself is no slug.
+
+**Delete keeps the server's semantics.** `DELETE /projects/{id}` already moved the todos to the Inbox (with a
+line in each history) and the notes to no project, and #60's foreign key deletes the project's intake keys.
+That is the safe behaviour (nothing is lost but the project and its keys), so no new rule: the dialog says
+exactly that, with the open count and the number of active keys, offers archive instead, and asks to type the
+project's name before the button works.
+
+**Intake keys: the same component, filtered.** The keys list, form and revoke of Settings, Intake keys are
+one component; on a project's page it shows that project's keys and makes new ones for it. Settings, Intake
+keys stays as the overview of every key. #60 listed "an edit form for a key's sites and limit" as a
+follow-up; it lands here as `PATCH /intake-keys/{id}` (name, sites, limit). The project and the site name
+(`source::<site>`) are not editable: they are what earlier reports are filed under, so a different one is a
+new key. A revoked key is a record and stays as it was (409). Changing the limit starts a fresh hourly count
+for that key (the limiter is keyed by key and limit), which only its owner can do.
+
+**Shared projects: listed, not re-implemented.** A shared project is a space with one project whose name and
+color follow the space, and only its owners may change or delete it. The page lists them with your role and
+opens the existing Share and settings dialog (rename, recolor, members, delete, leave), so the owner-only
+rules stay in one place. Inside a shared project's tab, `/projects` says where to change it. Intake keys stay
+on your own projects, as #60 decided; reports into a shared project remain a follow-up.
+
+**No migration.** Everything uses the tables of #54 and #55.
+

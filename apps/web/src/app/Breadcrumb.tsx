@@ -42,6 +42,7 @@ export function breadcrumbTrail(pathname: string, context: TrailContext): Crumb[
     "/notes": "Notes",
     "/people": "People",
     "/settings": "Settings",
+    "/projects": "Projects",
     "/account": "Account",
     "/admin": "Admin",
   };
@@ -55,6 +56,18 @@ export function breadcrumbTrail(pathname: string, context: TrailContext): Crumb[
   if (pathname === "/settings/tokens")
     return [{ label: "Settings", to: "/settings" }, { label: "API tokens" }];
   if (pathname === "/settings/files") return [{ label: "Settings", to: "/settings" }, { label: "Files" }];
+  if (pathname === "/settings/intake")
+    return [{ label: "Settings", to: "/settings" }, { label: "Intake keys" }];
+  const settingsOf = /^\/projects\/([^/]+)\/settings$/.exec(pathname)?.[1];
+  if (settingsOf) {
+    const slug = decodeURIComponent(settingsOf);
+    const name = context.projects?.find((p) => p.slug === slug)?.name ?? slug;
+    return [
+      { label: "Projects", to: "/projects" },
+      { label: name, to: `/projects/${settingsOf}` },
+      { label: "Settings" },
+    ];
+  }
   if (pathname.startsWith("/projects/")) {
     const slug = decodeURIComponent(pathname.slice("/projects/".length));
     const name = context.projects?.find((p) => p.slug === slug)?.name ?? slug;

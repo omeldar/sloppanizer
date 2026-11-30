@@ -2,6 +2,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, useState } from "react";
 import { Button, EmptyState, ErrorState, Loading, PageHeader } from "../../components/ui.tsx";
 import { useProjectView } from "../../lib/accountQueries.ts";
+import { currentSpace } from "../../lib/api.ts";
 import { useProjects } from "../../lib/queries.ts";
 import { BoardFilterBar } from "../board/BoardFilterBar.tsx";
 import { BoardView } from "../board/BoardView.tsx";
@@ -50,6 +51,17 @@ export function ProjectPage() {
             <Button size="sm" onClick={() => setEditing(true)}>
               Edit project
             </Button>
+            {currentSpace() === null && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  void navigate({ to: "/projects/$slug/settings", params: { slug: project.slug } })
+                }
+              >
+                Settings
+              </Button>
+            )}
             <div className={styles.modes} role="group" aria-label="View">
               {(["list", "board"] as const).map((view) => (
                 <button

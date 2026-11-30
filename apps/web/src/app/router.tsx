@@ -13,6 +13,8 @@ import { PeopleStatsPage } from "../features/people/PeopleStatsPage.tsx";
 import { PERIODS } from "../features/people/stats.ts";
 import { SearchPage } from "../features/search/SearchPage.tsx";
 import { ProjectPage } from "../features/projects/ProjectPage.tsx";
+import { ProjectSettingsPage } from "../features/projects/ProjectSettingsPage.tsx";
+import { ProjectsPage } from "../features/projects/ProjectsPage.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { IntakeKeysPage } from "../features/settings/IntakeKeysPage.tsx";
 import { TokensPage } from "../features/settings/TokensPage.tsx";
@@ -156,6 +158,12 @@ const routes = [
     path: "/projects/$slug",
     component: ProjectPage,
     validateSearch: ProjectSearch,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/projects", component: ProjectsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/projects/$slug/settings",
+    component: ProjectSettingsPage,
   }),
   createRoute({
     getParentRoute: () => rootRoute,

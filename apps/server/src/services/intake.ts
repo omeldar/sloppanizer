@@ -7,9 +7,10 @@ import {
   type IntakeKey,
   type IntakeReport,
   isValidTimeZone,
+  type UpdateIntakeKey,
   MAX_INTAKE_KEYS,
 } from "@organizer/shared";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { Clock } from "../clock.ts";
 import { accounts } from "../db/auth-schema.ts";
 import type { Db } from "../db/index.ts";
@@ -126,6 +127,48 @@ export function createIntakeKey(
     .returning()
     .get();
   return { key: toIntakeKey(row, project.name), raw };
+}
+
+/**
+ * Changes an active key's name, sites or hourly limit (S5#23); null when the account has no such key. A
+ * revoked key stays as it was (409): it is a record of what was, and a new key is the way back.
+ */
+export function updateIntakeKey(
+  db: Db,
+  accountId: number,
+  id: number,
+  input: UpdateIntakeKey,
+): IntakeKey | null {
+  const row = db
+    .select()
+    .from(intakeKeys)
+    .where(and(eq(intakeKeys.accountId, accountId), eq(intakeKeys.id, id)))
+    .get();
+  if (!row) return null;
+  if (row.revokedAt !== null) {
+    throw new ApiError("conflict", `The intake key "${row.name}" is revoked. Make a new key instead.`);
+  }
+  const patch: Partial<KeyRow> = {};
+  if (input.name !== undefined && input.name !== row.name) {
+    const clash = db
+      .select({ name: intakeKeys.name })
+      .from(intakeKeys)
+      .where(and(eq(intakeKeys.accountId, accountId), isNull(intakeKeys.revokedAt), ne(intakeKeys.id, id)))
+      .all()
+      .some((other) => foldCase(other.name) === foldCase(input.name ?? ""));
+    if (clash) {
+      throw new ApiError(
+        "conflict",
+        `An active intake key is already called "${input.name}". Pick another name.`,
+      );
+    }
+    patch.name = input.name;
+  }
+  if (input.allowedOrigins !== undefined)
+    patch.allowedOrigins = JSON.stringify([...new Set(input.allowedOrigins)]);
+  if (input.limitPerHour !== undefined) patch.limitPerHour = input.limitPerHour;
+  if (Object.keys(patch).length > 0) db.update(intakeKeys).set(patch).where(eq(intakeKeys.id, id)).run();
+  return listIntakeKeys(db, accountId).find((key) => key.id === id) ?? null;
 }
 
 /** Revokes a key of the account; false when it has no such key. Revoking twice keeps the first time. */

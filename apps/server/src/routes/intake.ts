@@ -6,6 +6,7 @@ import {
   IntakeKey,
   IntakeReceived,
   IntakeReport,
+  UpdateIntakeKey,
 } from "@organizer/shared";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
   originAllowed,
   receiveIntakeReport,
   revokeIntakeKey,
+  updateIntakeKey,
 } from "../services/intake.ts";
 import { type App, authOf, type Deps } from "./types.ts";
 
@@ -67,6 +69,24 @@ export function intakeRoutes(app: App, deps: Deps, auth: AuthServices): void {
     },
     async (request, reply) =>
       reply.status(201).send(createIntakeKey(deps.db, deps.clock, authOf(request).accountId, request.body)),
+  );
+  app.patch(
+    `${API_PREFIX}/intake-keys/:id`,
+    {
+      config,
+      schema: {
+        tags,
+        summary: "Change an active intake key's name, sites or limit per hour (not its project or site name)",
+        params: IdParams,
+        body: UpdateIntakeKey,
+        response: { 200: IntakeKey },
+      },
+    },
+    async (request) => {
+      const key = updateIntakeKey(deps.db, authOf(request).accountId, request.params.id, request.body);
+      if (!key) throw notFound("Intake key", request.params.id);
+      return key;
+    },
   );
   app.delete(
     `${API_PREFIX}/intake-keys/:id`,

@@ -21,6 +21,11 @@ they sat untouched, and tells you why each one is where it is.
   phone needs no sign-in). Drawings keep their strokes, so they can be edited later or copied for a new one.
 - Board (Open, In progress, Blocked, Done) and a week planner, both with drag and drop and keys.
 - Projects open as a list or a board, as you choose in Settings (saved to your account).
+- Projects page (click "Projects" in the sidebar, or `/projects`): every project with its address, open todos
+  and intake keys; make, archive and restore them, and your shared projects with your role and Share and
+  settings. Each project has a settings page (its row's Settings, its page's Settings, or the sidebar menu):
+  name, address, description and color, its intake keys, archive, and delete (after typing its name; its todos
+  move to the Inbox, its notes stay without a project, its intake keys go).
 - Statistics: worked time (planned time that has already happened) per project, requester and week,
   meetings (also per person in them), created vs done, when you work, done per day and how long todos took, as charts and tables.
 - Recurring: a view of every repeating todo with its next date and history. Time planned for a todo that
@@ -149,8 +154,9 @@ Settings (environment of the service, all optional): `ORGANIZER_PORT` (4711), `O
   `assignee=me|none|<username>` on `GET /api/v1/todos` and `GET /api/v1/next`.
 - Feedback: `POST /api/v1/feedback` (`{ kind: "bug" | "feature", title, description? }`).
 - Reports from other websites: `POST /api/v1/intake` with an intake key in the body (no other auth), and
-  `GET`/`POST /api/v1/intake-keys`, `DELETE /api/v1/intake-keys/{id}` to manage the keys (browser session
-  only; Settings, **Intake keys**). A key adds a report as a todo to one project and can do nothing else.
+  `GET`/`POST /api/v1/intake-keys`, `PATCH`/`DELETE /api/v1/intake-keys/{id}` to manage the keys (browser
+  session only; Settings, **Intake keys**, or a project's settings page). `PATCH` changes an active key's
+  `name`, `allowedOrigins` and `limitPerHour`; its project and site name stay. A key adds a report as a todo to one project and can do nothing else.
   Limits, the form to copy and why reports never get the `agent` label: [docs/INTAKE.md](docs/INTAKE.md).
 - Users: `GET /api/v1/users?q=` finds users; `{ username }` works wherever a person reference does.
 - Statistics: `GET /api/v1/stats/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` (at most a year).

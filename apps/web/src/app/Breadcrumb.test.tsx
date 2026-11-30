@@ -93,7 +93,9 @@ describe("breadcrumb links (S5#8)", () => {
       "/people/9",
       "/settings/tokens",
       "/settings/files",
+      "/settings/intake",
       "/projects/x",
+      "/projects/x/settings",
       "/todos/7",
     ]) {
       const steps = breadcrumbTrail(path, context);
@@ -101,5 +103,22 @@ describe("breadcrumb links (S5#8)", () => {
       expect({ path, linked }).toEqual({ path, linked: steps.map((_, i) => i < steps.length - 1) });
       expect(steps.length).toBeGreaterThan(1);
     }
+  });
+
+  it("puts a project's settings under Projects and the project (S5#23)", () => {
+    const steps = breadcrumbTrail("/projects/goh-web/settings", {
+      projects: [{ slug: "goh-web", name: "GoH web" }],
+      todo: undefined,
+      meetingName: undefined,
+      home: { label: "My todos", to: "/" },
+    });
+    expect(steps).toEqual([
+      { label: "Projects", to: "/projects" },
+      { label: "GoH web", to: "/projects/goh-web" },
+      { label: "Settings" },
+    ]);
+    expect(
+      breadcrumbTrail("/projects", { projects: [], todo: undefined, meetingName: undefined, home: null }),
+    ).toEqual([{ label: "Projects" }]);
   });
 });

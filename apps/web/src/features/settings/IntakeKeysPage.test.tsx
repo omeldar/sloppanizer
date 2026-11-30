@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, mockApi, renderWithApp } from "../../test/render.tsx";
-import { formSnippet, IntakeKeysPage, parseOrigins } from "./IntakeKeysPage.tsx";
+import { formSnippet, intakeKeyPatch, IntakeKeysPage, parseOrigins } from "./IntakeKeysPage.tsx";
 
 const T = "2026-11-01T09:00:00.000Z";
 const RAW = `spi_${"A1b2".repeat(8)}`;
@@ -122,6 +122,17 @@ describe("intake keys page (#60)", () => {
 });
 
 describe("intake helpers", () => {
+  it("sends only what changed when a key is edited (S5#23)", () => {
+    const item = key(1, "GoH website");
+    const same = { name: " GoH website ", origins: ["https://goh.omeldar.com"], limitPerHour: 30 };
+    expect(intakeKeyPatch(item, same)).toEqual({});
+    expect(intakeKeyPatch(item, { ...same, origins: [] })).toEqual({ allowedOrigins: [] });
+    expect(intakeKeyPatch(item, { name: "GoH", origins: same.origins, limitPerHour: 5 })).toEqual({
+      name: "GoH",
+      limitPerHour: 5,
+    });
+  });
+
   it("reads site addresses one per line or comma, without doubles", () => {
     expect(parseOrigins("https://A.example/, https://a.example\n http://localhost:5181 ")).toEqual({
       origins: ["https://a.example", "http://localhost:5181"],

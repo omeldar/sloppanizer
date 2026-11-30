@@ -1,6 +1,40 @@
 /* Intake keys (#60): the token page's bay with its own columns. */
+/* A project's own page (S5#23) leaves the Project column out. */
 .bay {
-  --cols: minmax(0, 1.3fr) 104px minmax(0, 1fr) minmax(0, 1.3fr) 96px 132px 84px;
+  --cols: minmax(0, 1.3fr) 104px minmax(0, 1.3fr) 96px 132px 148px;
+}
+
+.bay[data-project] {
+  --cols: minmax(0, 1.3fr) 104px minmax(0, 1fr) minmax(0, 1.3fr) 96px 132px 148px;
+}
+
+.actions {
+  gap: 2px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.sectionTitle {
+  font-size: var(--fs-h2);
+  font-weight: 600;
+}
+
+.sectionMeta {
+  flex: 1;
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+.fixed {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
 }
 
 .cell {
@@ -47,13 +81,15 @@
 }
 
 @media (max-width: 900px) {
-  .bay {
-    --cols: minmax(0, 1fr) minmax(0, 1fr) 84px;
+  /* Name, Sites (or Project) and the buttons. */
+  .bay,
+  .bay[data-project] {
+    --cols: minmax(0, 1fr) minmax(0, 1fr) 136px;
   }
   .bay > li > :nth-child(2),
   .bay > li > :nth-child(4),
   .bay > li > :nth-child(5),
-  .bay > li > :nth-child(6) {
+  .bay[data-project] > li > :nth-child(6) {
     display: none;
   }
 }
