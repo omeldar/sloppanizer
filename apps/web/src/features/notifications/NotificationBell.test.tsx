@@ -161,3 +161,54 @@ describe("action needed on a todo (S5#6)", () => {
     expect(await hrefs()).toEqual(["/u/anna/shared/7/todos/3", "/u/anna/todos/12", "/todos/5"]);
   });
 });
+
+describe("a report marked done (S5#21)", () => {
+  it("names the report and opens what the user sent, as written, marking it read", async () => {
+    const done = note(4, {
+      kind: "report_done",
+      actor: "root",
+      todo: { id: 22, title: "Board: drag to Done", status: "done", ref: "S5#22" },
+      space: { id: 5, name: "Sloppanizer" },
+      report: {
+        kind: "bug",
+        title: "Board drops cards",
+        description: "Dragging to Done loses it.\n**Every** time.",
+        page: "/board",
+        sentAt: T,
+      },
+    });
+    const calls = mockApi(({ method }) =>
+      method === "POST"
+        ? { body: { unreadCount: 0, items: [{ ...done, readAt: T }] } }
+        : { body: { unreadCount: 1, items: [done] } },
+    );
+    renderWithApp(
+      <AccountProvider account={anna}>
+        <NotificationBell />
+      </AccountProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Notifications, 1 unread" }));
+    const panel = (await screen.findAllByRole("region", { name: "Notifications" })).at(-1) as HTMLElement;
+    // No link to the todo: the sender usually cannot open the Sloppanizer project.
+    expect(within(panel).queryAllByRole("link")).toEqual([]);
+    const item = within(panel).getByRole("button", { name: /marked your bug report done/ });
+    expect(item.textContent).toContain("Board drops cards");
+    expect(item.textContent).not.toContain("Board: drag to Done");
+    await userEvent.click(item);
+
+    const dialog = await screen.findByRole("dialog", { name: "Your bug report is done" });
+    expect(within(dialog).getByText("Board drops cards")).toBeTruthy();
+    // Plain text with its line breaks; Markdown stays as typed.
+    const text = within(dialog).getByText(/Dragging to Done loses it/);
+    expect(text.textContent).toBe("Dragging to Done loses it.\n**Every** time.");
+    expect(dialog.textContent).toContain("from /board");
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")).toMatchObject({
+        path: "/api/v1/notifications/read",
+        body: { ids: [4] },
+      }),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

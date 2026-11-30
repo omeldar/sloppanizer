@@ -162,6 +162,7 @@ function Sidebar({ open }: { open: boolean }) {
   const signups = useSignups(isAdmin && !inSpace);
   const projects = useProjects();
   const stats = useStats();
+  const navigate = useNavigate();
   const [newProject, setNewProject] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const setEditing = (project: Project) => setEditingId(project.id);
@@ -186,7 +187,13 @@ function Sidebar({ open }: { open: boolean }) {
         <NavItem to="/stats" icon="stats" label="Statistics" keys="g c" />
       </ul>
       <div className={styles.sectionHead}>
-        <span>Projects</span>
+        {inSpace ? (
+          <span>Projects</span>
+        ) : (
+          <Link to="/projects" className={styles.sectionLink} title="Manage projects">
+            Projects
+          </Link>
+        )}
         <button
           type="button"
           className={styles.sectionAdd}
@@ -214,7 +221,18 @@ function Sidebar({ open }: { open: boolean }) {
             </Link>
             <Menu
               label={`${project.name} menu`}
-              items={[{ label: "Edit project", run: () => setEditing(project) }]}
+              items={[
+                { label: "Edit project", run: () => setEditing(project) },
+                ...(inSpace
+                  ? []
+                  : [
+                      {
+                        label: "Settings and intake keys",
+                        run: () =>
+                          void navigate({ to: "/projects/$slug/settings", params: { slug: project.slug } }),
+                      },
+                    ]),
+              ]}
               trigger={
                 <button
                   type="button"

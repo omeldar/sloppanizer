@@ -152,6 +152,8 @@ export interface Limiters {
   drawHandoffsByUser: FixedWindowLimiter;
   /** The phone's calls (no session, only the token) per IP. */
   drawPhoneByIp: FixedWindowLimiter;
+  /** Reports sent to POST /intake (#60), per IP; each key has its own hourly limit besides. */
+  intakeByIp: FixedWindowLimiter;
 }
 
 export function createLimiters(clock: Clock): Limiters {
@@ -172,5 +174,6 @@ export function createLimiters(clock: Clock): Limiters {
     aiByAccount: new FixedWindowLimiter(clock, 60, HOUR),
     drawHandoffsByUser: new FixedWindowLimiter(clock, 10, 10 * MINUTE),
     drawPhoneByIp: new FixedWindowLimiter(clock, 30, MINUTE),
+    intakeByIp: new FixedWindowLimiter(clock, 10, 10 * MINUTE),
   };
 }

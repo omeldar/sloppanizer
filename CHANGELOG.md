@@ -8,6 +8,31 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Projects page (S5#23): "Projects" in the sidebar (or `/projects`, or Manage projects in the palette) lists
+  every project with its address, open todos and active intake keys, with New project, Archive and Restore
+  (archived ones folded away), and your shared projects with your role and Share and settings. Each project
+  has a settings page (`/projects/<slug>/settings`, from its row, its page's Settings button or the sidebar
+  menu): name, address (the slug; the page follows a new one), description and color; its intake keys
+  (only that project's, made for it without choosing, changed or revoked there); Archive or Restore; and
+  Delete, which names what happens (todos to the Inbox, notes without a project, intake keys deleted) and
+  asks to type the project's name first.
+- Intake keys can be changed (S5#23): "Change" on a key edits its name, the sites that may use it and its
+  limit per hour, without a new key, on the project's settings page and under Settings, Intake keys. API:
+  `PATCH /api/v1/intake-keys/{id}` (browser session only); a revoked key answers 409, and its project and
+  site name cannot be changed.
+- Intake keys: your other websites can send bug reports and feature requests into one of your projects.
+  Under Settings, Intake keys, a key is made for one project, a site name (label `source::<site>`), the
+  sites that may use it from a browser and a limit per hour; it is shown once and can be revoked. Sites post
+  to `POST /api/v1/intake` (no sign-in, the key in the body); the key can only add a todo to its project.
+  10 reports per 10 minutes per IP, size limits, a hidden bot field. The visitor's text is kept as plain
+  text, and reports never get the `agent` label. Form to copy and API: `docs/INTAKE.md` (#60).
+- Bug reports and feature requests: when one is marked done (in the app, in bulk or through MCP), the
+  user who sent it gets a notification in the bell, which opens what they sent: title, description (as
+  plain text, as they wrote it, even if it was edited since), the page and the time. The link to the
+  sender is stored with the report (new table `feedback_reports`, migration 0020), not read from the
+  "Sent by" line. Reports sent before this release are linked by the migration through the requester the
+  form set (their page is not recovered). MCP `list_notifications` lists them as `Bug report "<title>"`
+  (S5#21).
 - MCP connectors (OAuth): access tokens last 1 day instead of 30; the client renews them with its refresh
   token, which rotates on every use. A refresh token used again more than 60 seconds after its first use
   ends the connection (it was copied), and so does a refresh while the account is disabled. Connections

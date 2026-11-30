@@ -58,8 +58,8 @@ export function setReauthHandler(handler: ReauthHandler | null): void {
  * data. Set once at start: every call of the tab then goes to that shared project.
  */
 let spaceId: number | null = null;
-/** Sign-in, the account itself, shared projects and feedback: always the account's own, never a space's. */
-const PERSONAL_PATH = /^\/(auth|account|spaces|feedback|notifications)(\/|$)/;
+/** Sign-in, the account itself, shared projects, feedback and intake keys: always the account's own, never a space's. */
+const PERSONAL_PATH = /^\/(auth|account|spaces|feedback|notifications|intake-keys)(\/|$)/;
 export function setSpace(id: number | null): void {
   spaceId = id;
 }

@@ -13,7 +13,10 @@ import { PeopleStatsPage } from "../features/people/PeopleStatsPage.tsx";
 import { PERIODS } from "../features/people/stats.ts";
 import { SearchPage } from "../features/search/SearchPage.tsx";
 import { ProjectPage } from "../features/projects/ProjectPage.tsx";
+import { ProjectSettingsPage } from "../features/projects/ProjectSettingsPage.tsx";
+import { ProjectsPage } from "../features/projects/ProjectsPage.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
+import { IntakeKeysPage } from "../features/settings/IntakeKeysPage.tsx";
 import { TokensPage } from "../features/settings/TokensPage.tsx";
 import { FilesPage } from "../features/settings/FilesPage.tsx";
 import { WeekPage } from "../features/week/WeekPage.tsx";
@@ -156,6 +159,12 @@ const routes = [
     component: ProjectPage,
     validateSearch: ProjectSearch,
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/projects", component: ProjectsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/projects/$slug/settings",
+    component: ProjectSettingsPage,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/board",
@@ -229,6 +238,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/people/$id", component: personPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/tokens", component: TokensPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/intake", component: IntakeKeysPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/files", component: FilesPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/admin", component: AdminPage }),

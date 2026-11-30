@@ -661,6 +661,7 @@ const NOTIFICATION_TEXT: Record<NotificationList["items"][number]["kind"], strin
   mentioned: "mentioned you",
   commented: "commented",
   action_needed: "marked it ACTION NEEDED",
+  report_done: "marked your report done",
 };
 
 /** `* 26.11.2026 14:05 | S7#12 Book the van | bobo commented: "Done."`; `*` = unread. */
@@ -668,7 +669,11 @@ export function notificationsText(list: NotificationList, timeZone: string): str
   if (list.items.length === 0) return "No notifications.";
   const lines = list.items.map((n) => {
     const what = `${n.actor} ${NOTIFICATION_TEXT[n.kind]}${n.excerpt ? `: "${n.excerpt}"` : ""}`;
-    return `${n.readAt === null ? "* " : "  "}${formatDateTime(n.createdAt, timeZone)} | ${n.todo.ref} ${n.todo.title} | ${what}`;
+    // A report names what the user sent; they may not be able to open the todo itself.
+    const about = n.report
+      ? `${n.report.kind === "bug" ? "Bug report" : "Feature request"} "${n.report.title}"`
+      : `${n.todo.ref} ${n.todo.title}`;
+    return `${n.readAt === null ? "* " : "  "}${formatDateTime(n.createdAt, timeZone)} | ${about} | ${what}`;
   });
   return [`${list.unreadCount} unread (* marks them):`, ...lines].join("\n");
 }

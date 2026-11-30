@@ -94,6 +94,16 @@ export function SettingsPage() {
         </section>
       )}
 
+      {session && (
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Intake keys</h2>
+          <p className={styles.text}>
+            Let your other websites send bug reports and feature requests into a project.{" "}
+            <Link to="/settings/intake">Manage intake keys</Link>
+          </p>
+        </section>
+      )}
+
       {me.data && (
         <section className={styles.section}>
           <h2 className={styles.heading}>Session</h2>

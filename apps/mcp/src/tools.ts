@@ -2039,7 +2039,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       title: "Notifications",
       description:
         "The user's in-app notifications, newest first: assigned to a shared todo, mentioned (@username) in a " +
-        'comment, a comment on a todo of theirs, a todo marked "ACTION NEEDED". markRead: true marks every ' +
+        'comment, a comment on a todo of theirs, a todo marked "ACTION NEEDED", a bug report or feature request ' +
+        "they sent marked done (named by its title as they sent it). markRead: true marks every " +
         "one read afterwards (the bell in the app clears too).",
       inputSchema: {
         unread: z.boolean().optional().describe("true: unread ones only."),

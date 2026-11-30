@@ -1,0 +1,95 @@
+/* Intake keys (#60): the token page's bay with its own columns. */
+/* A project's own page (S5#23) leaves the Project column out. */
+.bay {
+  --cols: minmax(0, 1.3fr) 104px minmax(0, 1.3fr) 96px 132px 148px;
+}
+
+.bay[data-project] {
+  --cols: minmax(0, 1.3fr) 104px minmax(0, 1fr) minmax(0, 1.3fr) 96px 132px 148px;
+}
+
+.actions {
+  gap: 2px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.sectionTitle {
+  font-size: var(--fs-h2);
+  font-weight: 600;
+}
+
+.sectionMeta {
+  flex: 1;
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+.fixed {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.source {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-weight: 400;
+}
+
+.snippet {
+  flex: 1 1 360px;
+  min-width: 0;
+  max-height: 240px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  white-space: pre;
+}
+
+.sites {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  resize: vertical;
+}
+
+@media (max-width: 900px) {
+  /* Name, Sites (or Project) and the buttons. */
+  .bay,
+  .bay[data-project] {
+    --cols: minmax(0, 1fr) minmax(0, 1fr) 136px;
+  }
+  .bay > li > :nth-child(2),
+  .bay > li > :nth-child(4),
+  .bay > li > :nth-child(5),
+  .bay[data-project] > li > :nth-child(6) {
+    display: none;
+  }
+}
