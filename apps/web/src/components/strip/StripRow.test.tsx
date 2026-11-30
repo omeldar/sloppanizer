@@ -68,14 +68,38 @@ describe("StripRow", () => {
     const item = await screen.findByRole("listitem");
     expect(within(item).getByText("from Home move")).toBeTruthy();
     expect(within(item).getAllByText("Home move")).toHaveLength(1);
-    // Its number belongs to the shared project, so it is not shown next to your own.
+    // Its number belongs to the shared project, so a bare #3 would read as your own #3.
     expect(within(item).queryByText("#3")).toBeNull();
     expect(within(item).getByRole("button", { name: 'Mark "Book van" done' })).toBeTruthy();
-    // Shared todos in your own list cannot be bulk changed here, so they have no selection box.
+    // No bulk change offered by the list: no selection box.
     expect(within(item).queryByRole("checkbox")).toBeNull();
     expect(within(item).getByRole("link", { name: "Book van" }).getAttribute("href")).toBe(
       "/u/anna/shared/7/todos/3",
     );
+  });
+
+  it("shows a shared todo's number in its project and its selection box (S5#22)", async () => {
+    const onCheck = vi.fn<(range: boolean) => void>();
+    row({
+      todo: makeTodo({ id: 3, title: "Book van" }),
+      source: { name: "Home move", color: "#4C9AFF", href: "/u/anna/shared/7/todos/3", ref: "S7#3" },
+      onCheck,
+    });
+    const item = await screen.findByRole("listitem");
+    expect(within(item).getByText("S7#3")).toBeTruthy();
+    await userEvent.click(within(item).getByRole("checkbox", { name: "Select S7#3" }));
+    expect(onCheck).toHaveBeenCalledWith(false);
+  });
+
+  it("puts the done button beside the title line and the reasons, not inside the title line (S5#22)", async () => {
+    row({ todo: makeTodo({ id: 5, dueOn: addDays(today(), -2) }), reasons: [] });
+    const item = await screen.findByRole("listitem");
+    const button = within(item).getByRole("button", { name: "Mark #5 done" });
+    const title = within(item).getByRole("link", { name: "Renew SSL certs" });
+    // The button is a sibling of the text block, which holds both lines, so it is centred on the row.
+    const text = title.closest("span")?.parentElement;
+    expect(text?.contains(button)).toBe(false);
+    expect(text?.parentElement).toBe(button.parentElement);
   });
 
   it("shows whom a todo of a shared project is assigned to", async () => {
