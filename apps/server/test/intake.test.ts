@@ -204,4 +204,62 @@ describe("intake keys (#60)", () => {
     expect((await send(t, { key: raw, kind: "bug", title: "x" }, SITE)).statusCode).toBe(401);
     expect(json<IntakeKey[]>(await t.call("GET", "/api/v1/intake-keys"))).toEqual([]);
   });
+
+  it("changes an active key's name, sites and limit, and leaves revoked ones alone (S5#23)", async () => {
+    const { t, project, created, raw } = await setup();
+    const id = created.key.id;
+    const other = await t.create<CreatedIntakeKey>("/api/v1/intake-keys", {
+      name: "couchcast",
+      projectId: project.id,
+      source: "couchcast",
+    });
+    const patch = (body: Record<string, unknown>, keyId = id) =>
+      t.call("PATCH", `/api/v1/intake-keys/${keyId}`, body);
+
+    const changed = json<IntakeKey>(
+      await patch({
+        name: "GoH form",
+        allowedOrigins: ["https://goh-test.omeldar.com/", SITE, SITE],
+        limitPerHour: 1,
+      }),
+    );
+    expect(changed).toMatchObject({
+      id,
+      name: "GoH form",
+      projectId: project.id,
+      source: "goh-web",
+      allowedOrigins: ["https://goh-test.omeldar.com", SITE],
+      limitPerHour: 1,
+    });
+    // The key itself is the same: it still works, now from the new site and at the new limit.
+    expect(
+      (await send(t, { key: raw, kind: "bug", title: "a" }, "https://goh-test.omeldar.com")).statusCode,
+    ).toBe(201);
+    expect((await send(t, { key: raw, kind: "bug", title: "b" }, SITE, "198.51.100.9")).statusCode).toBe(429);
+    // No sites: servers only.
+    await patch({ allowedOrigins: [] });
+    t.advance(61 * MINUTE);
+    expect((await send(t, { key: raw, kind: "bug", title: "c" }, SITE)).statusCode).toBe(403);
+    expect((await send(t, { key: raw, kind: "bug", title: "c" })).statusCode).toBe(201);
+
+    // Its project and site name are what reports are filed under: not changeable.
+    expect((await patch({ projectId: project.id })).statusCode).toBe(422);
+    expect((await patch({ source: "other" })).statusCode).toBe(422);
+    expect((await patch({})).statusCode).toBe(422);
+    expect((await patch({ limitPerHour: 501 })).statusCode).toBe(422);
+    expect((await patch({ allowedOrigins: ["https://a.example/path"] })).statusCode).toBe(422);
+    expect((await patch({ name: "COUCHCAST" })).statusCode).toBe(409);
+
+    expect((await t.call("DELETE", `/api/v1/intake-keys/${other.key.id}`)).statusCode).toBe(204);
+    expect((await patch({ limitPerHour: 5 }, other.key.id)).statusCode).toBe(409);
+    // A revoked key's name is free again.
+    expect(json<IntakeKey>(await patch({ name: "couchcast" })).name).toBe("couchcast");
+
+    const bo = await t.asAccount({ username: "bobo" });
+    expect((await bo.call("PATCH", `/api/v1/intake-keys/${id}`, { limitPerHour: 5 })).statusCode).toBe(404);
+    const token = t.token("script", "write");
+    expect(
+      (await t.withToken(token, "PATCH", `/api/v1/intake-keys/${id}`, { limitPerHour: 5 })).statusCode,
+    ).toBe(403);
+  });
 });

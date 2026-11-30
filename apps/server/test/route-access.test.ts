@@ -127,6 +127,7 @@ const MATRIX: [method: string, path: string, access: Access][] = [
   ["GET", "/intake-keys", "session"],
   ["POST", "/intake-keys", "session"],
   ["DELETE", "/intake-keys/1", "session"],
+  ["PATCH", "/intake-keys/1", "session"],
   ["POST", "/restore?name=a.zip", "session"],
   ["GET", "/restore/backups", "session"],
   ["GET", "/restore/backups/x.zip", "session"],
