@@ -8,6 +8,8 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.4.0 (2026-12-01)
+
 - Status "Closed": for a todo that will not be done (decided against, overtaken, not needed any more). It
   ends the todo like Done: out of the lists, Next up, the week and the project's open count, it stops
   blocking, a repeating one gets no next occurrence, and planning it changes nothing. Unlike Done it has
