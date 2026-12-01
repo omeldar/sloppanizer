@@ -1,14 +1,13 @@
 import {
-  type StatsGroup,
-  type BlockOccurrence,
-  type RecurringTodo,
   type ActivityItem,
+  type BlockOccurrence,
   daysBetween,
   describeEvent,
   describeRecurrence,
   formatDate,
   formatDateTime,
   formatDuration,
+  isEnded,
   type Label,
   languageNames,
   type Meeting,
@@ -25,18 +24,21 @@ import {
   type PersonStat,
   type PersonTag,
   type Project,
+  type RecurringTodo,
   type SearchHit,
-  type Space,
   type SearchResult,
+  type Space,
   type Standup,
   type StandupItem,
   type StandupKind,
   type Stats,
+  type StatsGroup,
   type Todo,
+  type TodoStatus,
   type TodoRef,
-  type Topic,
   toLocalDate,
   toLocalTime,
+  type Topic,
   waitingReason,
 } from "@organizer/shared";
 
@@ -44,6 +46,11 @@ import {
  * A shared project as the tools name it. Its todos are numbered on their own, so the tools write them as
  * S<project id>#<todo id> ("S7#12"); #12 alone is always one of the account's own todos.
  */
+/** " (done)" or " (closed)" after a title, "" while the todo is open. */
+export function endedSuffix(status: TodoStatus): string {
+  return status === "done" ? " (done)" : status === "closed" ? " (closed)" : "";
+}
+
 export interface SharedRef {
   id: number;
   name: string;
@@ -99,7 +106,7 @@ export function todoLine(todo: Todo, ctx: DateContext, space?: SharedRef): strin
   }
   if (todo.assignee) parts.push(`assigned to ${todo.assignee.name}`);
   else if (space) parts.push("unassigned");
-  const done = todo.status === "done";
+  const done = isEnded(todo.status);
   if (todo.dueOn)
     parts.push(
       done
@@ -107,7 +114,9 @@ export function todoLine(todo: Todo, ctx: DateContext, space?: SharedRef): strin
         : `due ${formatDate(todo.dueOn)} (${relativeDue(todo.dueOn, ctx.today)})`,
     );
   if (todo.plannedOn && !done) parts.push(`planned ${formatDate(todo.plannedOn)}`);
-  if (done && todo.doneAt) {
+  if (todo.status === "closed" && todo.doneAt) {
+    parts.push(`closed ${formatDate(toLocalDate(todo.doneAt, ctx.timeZone))} (not done)`);
+  } else if (done && todo.doneAt) {
     const took = todo.durationMs === null ? "" : `, took ${formatDuration(todo.durationMs)}`;
     parts.push(`done ${formatDate(toLocalDate(todo.doneAt, ctx.timeZone))}${took}`);
   } else {
@@ -626,7 +635,7 @@ export function plannedLine(o: BlockOccurrence, timeZone: string): string {
   const parts = [
     `repeat #${o.todo.id}`,
     `${formatDate(day)} ${toLocalTime(o.startAt, timeZone)}-${end}`,
-    `${o.todo.title}${o.todo.status === "done" ? " (done)" : ""}${project}`,
+    `${o.todo.title}${endedSuffix(o.todo.status)}${project}`,
   ];
   if (o.status === "moved") parts.push(`moved from ${formatDate(o.occursOn)}`);
   if (o.status === "cancelled") parts.push("cancelled");

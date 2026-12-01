@@ -20,7 +20,8 @@ export const Slug = z
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, digits and single dashes, e.g. home-lab.");
 
-export const TODO_STATUSES = ["open", "in_progress", "blocked", "done"] as const;
+/** closed: over without being done (decided against, overtaken, not needed any more). */
+export const TODO_STATUSES = ["open", "in_progress", "blocked", "done", "closed"] as const;
 export const TodoStatus = z.enum(TODO_STATUSES);
 export type TodoStatus = z.infer<typeof TodoStatus>;
 
@@ -30,10 +31,23 @@ export const STATUS_LABELS: Record<TodoStatus, string> = {
   in_progress: "In progress",
   blocked: "Blocked",
   done: "Done",
+  closed: "Closed",
 };
 
 /** Statuses a list shows when no status filter is given. */
 export const ACTIVE_STATUSES = ["open", "in_progress", "blocked"] as const satisfies readonly TodoStatus[];
+
+/**
+ * Statuses of a todo that is over: done, or closed without doing it. Both leave Next up, the lists and
+ * the week, stop blocking, and set doneAt (when it ended); only done counts as done in statistics and
+ * durations, and only done makes the next occurrence of a repeating todo.
+ */
+export const ENDED_STATUSES = ["done", "closed"] as const satisfies readonly TodoStatus[];
+
+/** True for done and closed todos. */
+export function isEnded(status: string): boolean {
+  return (ENDED_STATUSES as readonly string[]).includes(status);
+}
 
 /** How a person is linked to a todo: asked for it, or someone to ask about it. */
 export const PERSON_ROLES = ["requester", "contact"] as const;

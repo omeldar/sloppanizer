@@ -1,4 +1,4 @@
-import { addDays, isCalendarDate, weekDays } from "@organizer/shared";
+import { addDays, isCalendarDate, isEnded, weekDays } from "@organizer/shared";
 import { timeZone } from "../../lib/format.ts";
 
 /** The seven days (Monday first) of the week that holds `date`. */
@@ -23,7 +23,7 @@ export function weekPlace(
   todo: { status: string; plannedOn: string | null },
   days: readonly string[],
 ): WeekPlace | null {
-  const active = todo.status !== "done";
+  const active = !isEnded(todo.status);
   if (todo.plannedOn === null) return active ? { kind: "unplanned" } : null;
   if (days.includes(todo.plannedOn)) return { kind: "day", date: todo.plannedOn };
   if (active && todo.plannedOn < (days[0] as string)) return { kind: "carried" };

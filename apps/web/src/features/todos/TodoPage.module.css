@@ -113,6 +113,10 @@
   border-color: var(--red);
 }
 
+.status[data-status="closed"] {
+  color: var(--text-3);
+}
+
 .dateRow {
   display: flex;
   align-items: center;

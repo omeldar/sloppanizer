@@ -1,10 +1,10 @@
-import type { StandupKind, TodoStatus } from "@organizer/shared";
+import { isEnded, type StandupKind, type TodoStatus } from "@organizer/shared";
 
 /**
  * The rules of the standup list in one place, pure, so each rule has its own test. A todo is looked at
  * per standup with its cutoff: the later of the standup's window start and its newest mark there.
  *
- * - done: done after the cutoff (later comments do not bring it back).
+ * - done: done or closed after the cutoff (later comments do not bring it back).
  * - blocked: an update or comment after the cutoff. A blocked todo this standup never marked is
  *   always on the list, also without changes, until it is said or dismissed (like in progress).
  * - in progress: "started" when it moved to in progress after the cutoff, else "updated" when it has
@@ -43,7 +43,7 @@ export function mayBeItem(
   cutoff: string,
   marked: boolean,
 ): boolean {
-  if (todo.status === "done") return todo.doneAt !== null && todo.doneAt > cutoff;
+  if (isEnded(todo.status)) return todo.doneAt !== null && todo.doneAt > cutoff;
   if (todo.status === "open") return false;
   return !marked || todo.lastActivityAt > cutoff;
 }
@@ -61,7 +61,8 @@ export function classify(
   marked: boolean,
 ): Classified | null {
   if (!mayBeItem(todo, cutoff, marked)) return null;
-  if (todo.status === "done") return { kind: "done", at: todo.doneAt as string };
+  // A closed todo is listed with the done ones (the item carries its status, so it reads "Closed").
+  if (isEnded(todo.status)) return { kind: "done", at: todo.doneAt as string };
   const fresh = activity.filter((a) => a.createdAt > cutoff);
   const newest = fresh.reduce((max, a) => (a.createdAt > max ? a.createdAt : max), "");
   if (todo.status === "blocked") {

@@ -29,3 +29,13 @@
   background: var(--amber-tint);
   color: var(--amber-text);
 }
+
+.closed {
+  font-family: var(--font-mono);
+  font-size: var(--fs-pill);
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  color: var(--text-3);
+}

@@ -4,6 +4,7 @@ import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { fileURLToPath } from "node:url";
 import { registerTextFunctions } from "../services/sql.ts";
+import { rebuildTodosForClosed } from "./rebuild-todos.ts";
 import * as authSchema from "./auth-schema.ts";
 import * as userSchema from "./schema.ts";
 
@@ -27,7 +28,7 @@ function isSingleUserDatabase(sqlite: Database.Database): boolean {
 
 /**
  * Opens the database (WAL, foreign keys on, the text functions of services/sql.ts) and applies pending
- * migrations. Refuses a database of the single-user version (it cannot be migrated: the data goes in
+ * migrations (and the rebuild of todos that 0019 leaves to rebuild-todos.ts). Refuses a database of the single-user version (it cannot be migrated: the data goes in
  * through an export and a restore into an account).
  */
 export function openDb(file: string): Db {
@@ -43,6 +44,8 @@ export function openDb(file: string): Db {
   registerTextFunctions(sqlite);
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  // Migration 0019 cannot change the CHECK of todos inside drizzle's transaction; see rebuild-todos.ts.
+  rebuildTodosForClosed(sqlite);
   return db;
 }
 

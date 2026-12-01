@@ -8,6 +8,20 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.4.0 (2026-12-01)
+
+- Status "Closed": for a todo that will not be done (decided against, overtaken, not needed any more). It
+  ends the todo like Done: out of the lists, Next up, the week and the project's open count, it stops
+  blocking, a repeating one gets no next occurrence, and planning it changes nothing. Unlike Done it has
+  no duration and is not counted as done in Statistics (a standup lists it with the done ones, as
+  "Closed"); a closed subtask leaves its parent's progress total. The board has no column for it: closed todos sit in Done, marked "closed",
+  with the same "since" window. Set it from a todo's Status field, the selection bar, "Assigned to you"
+  or `update_todo` (MCP); "Mark done" on a closed todo reopens it. Lists take `status=closed`, and
+  "Show recently done" in a project lists closed todos too.
+- API and database: `status` accepts `closed`; `doneAt` is now the moment a todo ended, done or closed,
+  and is cleared when it is reopened. Migration 0019 widens the status check by rebuilding the todos
+  table on the first start, outside drizzle's transaction (see `src/db/rebuild-todos.ts`).
+
 ## 1.3.1 (2026-11-30)
 
 - Next up, "Assigned to you": each todo of a shared project shows its number in that project (`S7#3`) and has

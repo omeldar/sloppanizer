@@ -211,7 +211,7 @@ export const todos = sqliteTable(
     parentId: integer("parent_id"),
     title: text("title").notNull(),
     descriptionMd: text("description_md").notNull().default(""),
-    status: text("status", { enum: ["open", "in_progress", "blocked", "done"] })
+    status: text("status", { enum: ["open", "in_progress", "blocked", "done", "closed"] })
       .notNull()
       .default("open"),
     dueOn: text("due_on"),
@@ -219,6 +219,7 @@ export const todos = sqliteTable(
     position: real("position").notNull().default(0),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    /** When the todo ended: marked done or closed. Cleared when it is reopened. */
     doneAt: text("done_at"),
     lastActivityAt: text("last_activity_at").notNull(),
     /** The repeat rule as JSON (RecurrenceRule), or null. The migration adds CHECK json_valid by hand. */
@@ -256,7 +257,7 @@ export const todos = sqliteTable(
       columns: [t.accountId, t.recurrencePrevId],
       foreignColumns: [t.accountId, t.id],
     }),
-    check("todos_status_check", sql`${t.status} IN ('open','in_progress','blocked','done')`),
+    check("todos_status_check", sql`${t.status} IN ('open','in_progress','blocked','done','closed')`),
     check("todos_title_check", sql`length(${t.title}) BETWEEN 1 AND 300`),
     index("todos_status_idx").on(t.accountId, t.status),
     index("todos_project_idx").on(t.accountId, t.projectId),

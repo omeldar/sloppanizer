@@ -1,6 +1,7 @@
 import {
-  PRIORITY_SCOPE,
+  isEnded,
   type Priority,
+  PRIORITY_SCOPE,
   priorityOf,
   type Todo,
   type TodoStatus,
@@ -30,11 +31,11 @@ export function useTodoActions() {
     [mutateAsync, toast],
   );
 
-  /** Done <-> back to where it was, with an undo toast. */
+  /** Done <-> back to open (a closed todo reopens too), with an undo toast. */
   const toggleDone = useCallback(
     async (todo: DoneTarget) => {
       const previous: TodoStatus = todo.status;
-      const marking = previous !== "done";
+      const marking = !isEnded(previous);
       const next: TodoStatus = marking ? "done" : "open";
       const saved = await update(
         todo.id,

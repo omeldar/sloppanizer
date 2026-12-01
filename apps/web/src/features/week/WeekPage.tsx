@@ -9,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { addDays, type Space, type Todo, type UpdateTodo } from "@organizer/shared";
+import { addDays, isEnded, type Space, type Todo, type UpdateTodo } from "@organizer/shared";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { useCurrentAccount } from "../../app/account.tsx";
@@ -209,7 +209,7 @@ function WeekBoard({ days, today: now }: { days: string[]; today: string }) {
   const toggleDone = async (todo: WeekTodo) => {
     if (!todo.space) return toggleOwn(todo);
     const previous = todo.status;
-    const status = previous === "done" ? "open" : "done";
+    const status = isEnded(previous) ? "open" : "done";
     if (!(await patch(todo, { status }))) return;
     toast.show({
       message: status === "done" ? `Marked "${todo.title}" done` : `Reopened "${todo.title}"`,

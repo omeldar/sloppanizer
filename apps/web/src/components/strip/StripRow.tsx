@@ -1,4 +1,4 @@
-import { formatDuration, priorityOf, type Reason, type Todo } from "@organizer/shared";
+import { formatDuration, isEnded, priorityOf, type Reason, type Todo } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { dueState, dueText, formatDate, shortAge, shortDate } from "../../lib/format.ts";
@@ -59,7 +59,7 @@ export function StripRow({
   onTitleSave,
   onTitleCancel,
 }: StripRowProps) {
-  const done = todo.status === "done";
+  const done = isEnded(todo.status);
   const [collapsing, setCollapsing] = useState(false);
   const priority = priorityOf(todo.labels);
   // The priority pill and band already say it; the chips show the other reasons.
@@ -267,7 +267,7 @@ function DoneButton({ done, label, onClick }: { done: boolean; label: string; on
 
 function DueCell({ todo }: { todo: Todo }) {
   if (!todo.dueOn) return <span className={styles.due} />;
-  const state = todo.status === "done" ? "later" : dueState(todo.dueOn);
+  const state = isEnded(todo.status) ? "later" : dueState(todo.dueOn);
   return (
     <span
       className={styles.due}
