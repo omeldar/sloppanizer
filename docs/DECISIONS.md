@@ -573,3 +573,31 @@ project, so those stay in its own tab. Selection is the section's own (Esc clear
 **The done button sits beside the text block, not inside the title line.** It ended the title line, so a
 row with a second line (reasons such as "overdue") had it about 9 px above the row's middle. The title line
 and the reasons now share a column, and the button is centred next to it; one-line rows look the same.
+
+## 2026-12-01 A "Closed" status without a board column
+
+Eldar asked for a status for todos that are over without being done ("not done but maybe decided not to
+do that"), and that it needs no column of its own on the board.
+
+**Closed is a second way to end a todo.** Done and closed share everything that means "out of the way":
+`ENDED_STATUSES` / `isEnded` in the shared package, used wherever `=== "done"` meant "no longer active"
+(lists and Next up, the week, blocking, subtask "mark children too", planner assignment, the recurring
+page, the calendar feed's strike-through). They differ where done means achievement: a duration, "done
+last 7 days", created vs done, people's done counts, and the next occurrence of a repeating todo exist
+only for done. A closed subtask leaves its parent's progress total (3 of 3 rather than 3 of 5 forever).
+`doneAt` is kept as the column name and now means "when it ended": the board's Done column and the standup
+list window on it, so closed todos age out of both like done ones.
+
+**No board column.** Closed todos sit in the Done column, newest first with the done ones, marked with a
+small "closed" chip (the same chip shows in every strip). Dropping a card on Done still means done; a
+done or closed card dropped back into Done stays what it is. Statistics do not count closed as done, and
+the standup lists a closed todo in its Done group with the status "Closed" on it.
+
+**The migration cannot widen the CHECK itself.** SQLite only changes a CHECK by rebuilding the table, and
+drizzle runs each migration in one transaction with foreign keys on, where `PRAGMA foreign_keys` is a
+no-op and `DROP TABLE todos` would cascade into twelve child tables. 0008 copied the children aside for
+`series`; for todos that would be twelve copies. So 0019 is a no-op that keeps the snapshot in step, and
+`openDb` runs `rebuildTodosForClosed` after the migrations: outside a transaction, foreign keys off, from
+the table's definition in `sqlite_master` (so later columns are carried along), checked with
+`foreign_key_check`, once, on the first start whose CHECK lacks `closed`. A fresh database goes the same
+way right after its baseline.

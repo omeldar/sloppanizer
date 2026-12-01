@@ -473,3 +473,89 @@ describe("list", () => {
     expect((await t.call("GET", "/api/v1/todos?limit=501")).statusCode).toBe(422);
   });
 });
+
+const list = async (t: TestApp, query = "") =>
+  (json<{ items: Todo[] }>(await t.call("GET", `/api/v1/todos${query}`)).items ?? []).map((x) => x.id);
+
+describe("closed status", () => {
+  it("ends the todo like done, but without a duration, a done count or a next occurrence", async () => {
+    const t = await makeApp();
+    const project = await t.create<{ id: number }>("/api/v1/projects", { name: "Home lab" });
+    const todo = await createTodo(t, {
+      title: "Buy a second rack",
+      projectId: project.id,
+      dueOn: "2026-11-01",
+      recurrence: { every: "week" },
+    });
+    const other = await createTodo(t, { title: "Still open", projectId: project.id });
+    t.advance(DAY);
+    const closed = json<Todo & { nextOccurrence: unknown }>(await patch(t, todo.id, { status: "closed" }));
+    expect(closed.status).toBe("closed");
+    expect(closed.doneAt).toBe("2026-11-12T10:00:00.000Z");
+    expect(closed.durationMs).toBeNull();
+    expect(closed.nextOccurrence).toBeNull();
+
+    // Out of the lists, Next up, the project's open count and the stats, like a done todo.
+    expect(await list(t)).toEqual([other.id]);
+    expect(await list(t, "?status=closed")).toEqual([todo.id]);
+    expect(await list(t, "?status=all")).toEqual([other.id, todo.id]);
+    expect(
+      json<{ items: { todo: Todo }[] }>(await t.call("GET", "/api/v1/next")).items.map((i) => i.todo.id),
+    ).toEqual([other.id]);
+    expect(json<{ openCount: number }[]>(await t.call("GET", "/api/v1/projects"))[0]?.openCount).toBe(1);
+    expect(
+      json<{ overdue: number; doneLast7Days: number }>(await t.call("GET", "/api/v1/stats")),
+    ).toMatchObject({
+      overdue: 0,
+      doneLast7Days: 0,
+    });
+
+    // Reopening clears doneAt; closed to done keeps the moment it ended.
+    const reopened = json<Todo>(await patch(t, todo.id, { status: "open" }));
+    expect(reopened.doneAt).toBeNull();
+    t.advance(DAY);
+    await patch(t, todo.id, { status: "closed" });
+    t.advance(DAY);
+    const done = json<Todo>(await patch(t, todo.id, { status: "done" }));
+    expect(done.doneAt).toBe("2026-11-13T10:00:00.000Z");
+    expect(done.durationMs).toBe(2 * DAY);
+    const statusEvents = eventRows(t).filter((e) => e.kind === "status_changed");
+    expect(statusEvents.map((e) => JSON.parse(e.data))).toEqual([
+      { from: "open", to: "closed" },
+      { from: "closed", to: "open" },
+      { from: "open", to: "closed" },
+      { from: "closed", to: "done" },
+    ]);
+  });
+
+  it("stops blocking, leaves the subtask total, and works in a bulk change", async () => {
+    const t = await makeApp();
+    const blocker = await createTodo(t, { title: "Order cables" });
+    const waiting = await createTodo(t, { title: "Wire the rack" });
+    const linked = await t.call("POST", `/api/v1/todos/${blocker.id}/links`, {
+      links: [{ kind: "blocks", todoId: waiting.id }],
+    });
+    expect(linked.statusCode).toBe(200);
+    const nextIds = async () =>
+      json<{ items: { todo: Todo }[]; blocked: Todo[] }>(await t.call("GET", "/api/v1/next"));
+    expect((await nextIds()).blocked.map((b) => b.id)).toEqual([waiting.id]);
+    await patch(t, blocker.id, { status: "closed" });
+    expect((await nextIds()).blocked).toEqual([]);
+    expect((await nextIds()).items.map((i) => i.todo.id)).toEqual([waiting.id]);
+
+    const parent = await createTodo(t, { title: "Parent" });
+    const [a, b, c] = json<Todo[]>(
+      await t.call("POST", `/api/v1/todos/${parent.id}/subtasks`, { titles: ["A", "B", "C"] }),
+    ) as [Todo, Todo, Todo];
+    const bulk = await t.call("POST", "/api/v1/todos/bulk", {
+      ids: [a.id, b.id],
+      patch: { status: "closed" },
+    });
+    expect(bulk.statusCode).toBe(200);
+    await patch(t, c.id, { status: "done" });
+    expect(json<Todo>(await t.call("GET", `/api/v1/todos/${parent.id}`)).progress.subtasks).toEqual({
+      total: 1,
+      done: 1,
+    });
+  });
+});

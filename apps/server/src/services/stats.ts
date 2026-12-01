@@ -12,7 +12,7 @@ import { getSetting, LAST_EXPORT_AT } from "./settings.ts";
 export function stats(ctx: Ctx): Stats {
   const today = toLocalDate(ctx.clock(), ctx.timeZone);
   const weekStart = startOfLocalDay(addDays(today, -6), ctx.timeZone).toISOString();
-  const active = sql`${todos.status} <> 'done'`;
+  const active = sql`${todos.status} IN ('open','in_progress','blocked')`;
   const row = ctx.db.get<Omit<Stats, "lastExportAt">>(sql`
     SELECT
       coalesce(sum(${todos.status} = 'open'), 0) AS open,

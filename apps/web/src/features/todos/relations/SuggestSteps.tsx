@@ -1,4 +1,4 @@
-import type { Todo } from "@organizer/shared";
+import { isEnded, type Todo } from "@organizer/shared";
 import { useState } from "react";
 import { useToast } from "../../../components/toast/ToastProvider.tsx";
 import { Button } from "../../../components/ui.tsx";
@@ -16,7 +16,7 @@ export function SuggestSteps({ todo, existing }: { todo: Todo; existing: readonl
   const [steps, setSteps] = useState<string[] | null>(null);
   const [off, setOff] = useState<ReadonlySet<number>>(new Set());
   const [note, setNote] = useState("");
-  if (!ai.data || ai.data.provider === "none" || todo.status === "done") return null;
+  if (!ai.data || ai.data.provider === "none" || isEnded(todo.status)) return null;
 
   const ask = async () => {
     if (!ai.data) return;

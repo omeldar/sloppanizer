@@ -73,31 +73,32 @@ import {
   activityLine,
   type DateContext,
   dateContext,
+  endedSuffix,
+  hoursText,
   labelLine,
   nextUpText,
   noteDetail,
-  occurrenceLine,
-  hoursText,
-  plannedLine,
-  type SharedNextUp,
-  type SharedRef,
-  type SharedSearch,
-  sharedSearchText,
-  statsGroupText,
-  recurringLine,
   noteLine,
+  notificationsText,
+  occurrenceLine,
   peopleStatsText,
   personDetail,
   personLine,
   personTagLine,
+  plannedLine,
   projectLine,
+  recurringLine,
   searchText,
+  type SharedNextUp,
+  sharedProjectLine,
+  type SharedRef,
+  type SharedSearch,
+  sharedSearchText,
+  statsGroupText,
   statsLine,
   todoDetail,
-  sharedProjectLine,
   todoLine,
   todoLines,
-  notificationsText,
   todoRefText,
   topicLine,
   urlLines,
@@ -557,7 +558,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           .union([z.literal("all"), z.array(TodoStatus).min(1)])
           .optional()
           .describe(
-            'Statuses to include, e.g. ["open","blocked"], or "all". Default: open, in_progress, blocked.',
+            'Statuses to include, e.g. ["open","blocked"] or ["closed"], or "all". Default: open, in_progress, blocked.',
           ),
         project: ProjectInput.optional().describe(
           'Project id or slug, "inbox", or a shared project ("S7" or its name).',
@@ -759,7 +760,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     {
       title: "Update todo",
       description:
-        "Change one todo: title, description, status (open, in_progress, blocked, done), project, dates, labels, " +
+        "Change one todo: title, description, status (open, in_progress, blocked, done, or closed: over without " +
+        "being done, e.g. decided against; it leaves the lists like done), project, dates, labels, " +
         "requested by, contacts. labels/requestedBy/contacts replace the full set; the add*/remove* fields " +
         "change only those (e.g. addContacts adds a colleague to ask). parent moves it under another todo " +
         "(null: top level again); repeat sets or stops (null) the repeat rule. Send only what changes. In a " +
@@ -884,7 +886,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       description:
         "Mark one or more todos done; the result shows how long each took and the next occurrence of a " +
         "repeating todo. withSubtasks also marks their open subtasks done. To reopen, use update_todo with " +
-        "status open. Todos of shared projects (S7#12) work too, also mixed with own ones.",
+        "status open. For a todo that will not be done, set status closed with update_todo instead. Todos of " +
+        "shared projects (S7#12) work too, also mixed with own ones.",
       inputSchema: {
         ids: z
           .array(TodoRefInput)
@@ -1733,9 +1736,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     const endDay = planLocalDate(b.endAt, deps.timeZone);
     const endText = `${endDay === day ? "" : `${formatDate(endDay)} `}${toLocalTime(b.endAt, deps.timeZone)}`;
     const prefix = spaceId === null ? "" : `S${spaceId}`;
-    const what = b.todo
-      ? `${prefix}#${b.todo.id} ${b.todo.title}${b.todo.status === "done" ? " (done)" : ""}`
-      : b.title;
+    const what = b.todo ? `${prefix}#${b.todo.id} ${b.todo.title}${endedSuffix(b.todo.status)}` : b.title;
     const project = b.project ? ` [${b.project.name}]` : b.space ? ` [${b.space.name}]` : "";
     const who = b.assignee && spaceId !== null ? ` (assigned to ${b.assignee.username})` : "";
     const id = spaceId === null ? String(b.id) : `${prefix}:${b.id}`;

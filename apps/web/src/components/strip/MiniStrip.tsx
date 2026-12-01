@@ -1,4 +1,4 @@
-import { PRIORITY_SCOPE, parseLabelName, priorityOf, type Todo } from "@organizer/shared";
+import { isEnded, parseLabelName, PRIORITY_SCOPE, priorityOf, type Todo } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, forwardRef, type HTMLAttributes } from "react";
 import { dueState, dueText, formatDate, shortDate } from "../../lib/format.ts";
@@ -30,7 +30,7 @@ export const MiniStrip = forwardRef<HTMLDivElement, Props>(function MiniStrip(
   ref,
 ) {
   const priority = priorityOf(todo.labels);
-  const done = todo.status === "done";
+  const done = isEnded(todo.status);
   // The band already shows the priority; narrow cards keep the room for the other labels.
   const labels = narrow
     ? []

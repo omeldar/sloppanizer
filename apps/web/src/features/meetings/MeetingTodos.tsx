@@ -1,4 +1,4 @@
-import { type MeetingTodo, STATUS_LABELS } from "@organizer/shared";
+import { isEnded, type MeetingTodo, STATUS_LABELS } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, useState } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -102,7 +102,7 @@ interface RowActions {
 function Row({ item, nextOn, actions }: { item: MeetingTodo; nextOn: string | null; actions: RowActions }) {
   const dueAtNext = nextOn !== null && item.dueOn === nextOn;
   return (
-    <li className={styles.item} data-done={item.todo.status === "done" || undefined}>
+    <li className={styles.item} data-done={isEnded(item.todo.status) || undefined}>
       <div className={styles.addedRow}>
         <Link to="/todos/$id" params={{ id: String(item.todo.id) }} className={styles.addedMain}>
           <span className={styles.itemTitle}>{item.todo.title}</span>

@@ -1,5 +1,6 @@
 import {
   formatDuration,
+  isEnded,
   type Person,
   type PersonLanguage,
   type PersonRole,
@@ -610,7 +611,7 @@ function PersonTodoRow({ todo }: { todo: Todo }) {
     <li
       className={styles.todoRow}
       data-priority={priorityOf(todo.labels) ?? "none"}
-      data-done={todo.status === "done" || undefined}
+      data-done={isEnded(todo.status) || undefined}
     >
       <span className={styles.todoBand} aria-hidden="true" />
       <span className={styles.todoId}>#{todo.id}</span>

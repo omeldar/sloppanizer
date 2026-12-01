@@ -11,7 +11,14 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { addDays, type Todo, type TodoStatus, type UpdateTodo, STATUS_LABELS } from "@organizer/shared";
+import {
+  addDays,
+  isEnded,
+  type Todo,
+  type TodoStatus,
+  type UpdateTodo,
+  STATUS_LABELS,
+} from "@organizer/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { MiniStrip } from "../../components/strip/MiniStrip.tsx";
@@ -25,8 +32,13 @@ import styles from "./Board.module.css";
 import { planMove } from "../../lib/positions.ts";
 import { useScrollIntoView } from "../../lib/listCursor.ts";
 
-export const BOARD_COLUMNS: readonly TodoStatus[] = ["open", "in_progress", "blocked", "done"];
+/** The columns. Closed todos have none of their own: they sit in Done, marked "closed". */
+export type BoardColumn = Exclude<TodoStatus, "closed">;
+export const BOARD_COLUMNS: readonly BoardColumn[] = ["open", "in_progress", "blocked", "done"];
 const DONE_DAYS = 14;
+
+/** The column a status is shown in. */
+export const columnOf = (status: TodoStatus): BoardColumn => (status === "closed" ? "done" : status);
 
 export interface BoardFilters {
   projectId?: number | "inbox";
@@ -36,12 +48,12 @@ export interface BoardFilters {
 
 type Override = Pick<Todo, "status" | "position">;
 
-/** Groups todos by status; open, in progress and blocked by position, done newest first. */
+/** Groups todos by column; open, in progress and blocked by position, done (and closed) newest first. */
 export function boardColumns(
   todos: readonly Todo[],
   overrides: ReadonlyMap<number, Override> = new Map(),
-): Record<TodoStatus, Todo[]> {
-  const columns: Record<TodoStatus, Todo[]> = { open: [], in_progress: [], blocked: [], done: [] };
+): Record<BoardColumn, Todo[]> {
+  const columns: Record<BoardColumn, Todo[]> = { open: [], in_progress: [], blocked: [], done: [] };
   const seen = new Set<number>();
   const moved: Todo[] = [];
   for (const todo of todos) {
@@ -50,8 +62,8 @@ export function boardColumns(
     const override = overrides.get(todo.id);
     const shown = override ? { ...todo, ...override } : todo;
     // A todo just dropped on Done goes to the top there, like the server will list it.
-    if (override && shown.status === "done" && todo.status !== "done") moved.push(shown);
-    else columns[shown.status].push(shown);
+    if (override && isEnded(shown.status) && !isEnded(todo.status)) moved.push(shown);
+    else columns[columnOf(shown.status)].push(shown);
   }
   for (const status of ["open", "in_progress", "blocked"] as const) {
     columns[status].sort((a, b) => a.position - b.position || a.id - b.id);
@@ -75,7 +87,7 @@ export function BoardView({ filters }: { filters: BoardFilters }) {
     limit: 500,
   };
   const active = useTodos({ ...base, status: "open,in_progress,blocked", sort: "position", order: "asc" });
-  const done = useTodos({ ...base, status: "done", doneAfter, sort: "updated", order: "desc" });
+  const done = useTodos({ ...base, status: "done,closed", doneAfter, sort: "updated", order: "desc" });
 
   const [overrides, setOverrides] = useState<Map<number, Override>>(new Map());
   const columns = boardColumns([...(active.data?.items ?? []), ...(done.data?.items ?? [])], overrides);
@@ -95,7 +107,7 @@ export function BoardView({ filters }: { filters: BoardFilters }) {
   const selected = locate(cursor.id);
 
   /** Moves a todo to a column (and a slot in it), saves it, and offers undo. */
-  const move = async (todo: Todo, status: TodoStatus, index?: number) => {
+  const move = async (todo: Todo, status: BoardColumn, index?: number) => {
     const before: Override = { status: todo.status, position: todo.position };
     const plan = status !== "done" && index !== undefined ? planMove(columns[status], todo.id, index) : [];
     const own = plan.find((p) => p.id === todo.id);
@@ -148,10 +160,11 @@ export function BoardView({ filters }: { filters: BoardFilters }) {
     const from = locate(Number(dragged.id));
     if (!from || !over) return;
     const target = over.data.current as { status?: TodoStatus } | undefined;
-    const status = target?.status;
+    const status = target?.status === undefined ? undefined : columnOf(target.status);
     if (!status) return;
-    // Order inside Done is by finish time, so a drop there only changes the status.
-    if (status === "done") return void move(from.todo, "done");
+    // Order inside Done is by finish time, so a drop there only changes the status; a done or closed
+    // todo dropped back into Done stays what it is.
+    if (status === "done") return void (isEnded(from.todo.status) || move(from.todo, "done"));
     const overIndex = columns[status].findIndex((t) => String(t.id) === String(over.id));
     const index = overIndex === -1 ? columns[status].filter((t) => t.id !== from.todo.id).length : overIndex;
     void move(from.todo, status, index);
@@ -159,7 +172,7 @@ export function BoardView({ filters }: { filters: BoardFilters }) {
 
   const step = (dc: number, dr: number) => {
     const col = Math.max(0, Math.min(BOARD_COLUMNS.length - 1, (selected?.col ?? cursor.col) + dc));
-    const list = columns[BOARD_COLUMNS[col] as TodoStatus];
+    const list = columns[BOARD_COLUMNS[col] as BoardColumn];
     const row = selected ? (dc === 0 ? selected.row + dr : selected.row) : dr < 0 ? list.length - 1 : 0;
     const clamped = Math.max(0, Math.min(list.length - 1, row));
     setCursor({ col, id: list[clamped]?.id ?? null });
@@ -246,7 +259,7 @@ export function BoardView({ filters }: { filters: BoardFilters }) {
             }
             empty={
               status === "done"
-                ? `Nothing done in the last ${doneDays} days.`
+                ? `Nothing done or closed in the last ${doneDays} days.`
                 : "Nothing here. Drag a todo in or use shift+h and shift+l."
             }
           />
@@ -269,7 +282,7 @@ function Column({
   footer,
   empty,
 }: {
-  status: TodoStatus;
+  status: BoardColumn;
   todos: readonly Todo[];
   count: number;
   selectedId: number | null;

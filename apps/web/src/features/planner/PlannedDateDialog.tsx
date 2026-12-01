@@ -1,4 +1,4 @@
-import { type BlockOccurrence, toLocalDate, toLocalTime } from "@organizer/shared";
+import { type BlockOccurrence, isEnded, toLocalDate, toLocalTime } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -61,7 +61,7 @@ function PlannedDateBody({
   const [start, setStart] = useState(toLocalTime(occurrence.startAt, timeZone));
   const [end, setEnd] = useState(toLocalTime(occurrence.endAt, timeZone));
   const [error, setError] = useState<string | null>(null);
-  const done = occurrence.todo.status === "done";
+  const done = isEnded(occurrence.todo.status);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

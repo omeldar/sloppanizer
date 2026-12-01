@@ -35,7 +35,10 @@ export function TodoListView({
   // Offered only while something here is marked (or the filter is on).
   const marked = useTodos({ projectId, actionNeeded: "true", limit: 1 });
   const markedCount = marked.data?.total ?? 0;
-  const done = useTodos({ projectId, status: "done", sort: "updated", order: "desc", limit: 20 }, showDone);
+  const done = useTodos(
+    { projectId, status: "done,closed", sort: "updated", order: "desc", limit: 20 },
+    showDone,
+  );
 
   return (
     <>

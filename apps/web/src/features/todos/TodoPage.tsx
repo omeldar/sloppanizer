@@ -2,12 +2,13 @@ import {
   type ChecklistItem,
   countChecklist,
   formatDuration,
+  isEnded,
   type PersonRole,
   PRIORITIES,
+  STATUS_LABELS,
   type Todo,
   TODO_STATUSES,
   type TodoStatus,
-  STATUS_LABELS,
 } from "@organizer/shared";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -314,7 +315,7 @@ function TodoDetail({ todo, focusComment }: { todo: Todo; focusComment?: number 
                 value={todo.dueOn}
                 onChange={(dueOn) => void patch(todo.id, { dueOn })}
               />
-              {todo.dueOn && todo.status !== "done" && (
+              {todo.dueOn && !isEnded(todo.status) && (
                 <span className={styles.dateNote}>{dueText(todo.dueOn)}</span>
               )}
             </dd>
@@ -362,8 +363,8 @@ function TodoDetail({ todo, focusComment }: { todo: Todo; focusComment?: number 
           </dl>
 
           <div className={styles.sideActions}>
-            <Button variant={todo.status === "done" ? "secondary" : "primary"} hint="x" onClick={done.toggle}>
-              {todo.status === "done" ? "Reopen" : "Mark done"}
+            <Button variant={isEnded(todo.status) ? "secondary" : "primary"} hint="x" onClick={done.toggle}>
+              {isEnded(todo.status) ? "Reopen" : "Mark done"}
             </Button>
             <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
               Delete
@@ -450,11 +451,11 @@ function useDoneWithSubtasks(todo: Todo) {
   const toast = useToast();
   const children = useTodos(childrenParams(todo.id), todo.progress.subtasks.total > 0);
   const [asking, setAsking] = useState<Todo[] | null>(null);
-  const open = (children.data?.items ?? []).filter((c) => c.status !== "done");
+  const open = (children.data?.items ?? []).filter((c) => !isEnded(c.status));
 
   const toggle = () => {
     if (
-      todo.status !== "done" &&
+      !isEnded(todo.status) &&
       todo.progress.subtasks.total > todo.progress.subtasks.done &&
       open.length > 0
     ) {

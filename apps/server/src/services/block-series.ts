@@ -12,6 +12,7 @@ import {
   type ExpandedOccurrence,
   expandSeries,
   formatDate,
+  isEnded,
   MAX_RECURRING,
   MAX_SEGMENTS,
   nextSeriesOccurrence,
@@ -329,7 +330,7 @@ export function createRepeatPlan(ctx: Ctx, todoId: number, input: CreateBlockSer
         `Todo ${todoId} has planned time that repeats already. Change or remove it in the planner.`,
       );
     const open = chain.at(-1) as Member;
-    if (open.status === "done")
+    if (isEnded(open.status))
       throw new ApiError(
         "validation_failed",
         `The repeat of todo ${todoId} has ended. Plan time for it as a single block.`,
@@ -454,7 +455,7 @@ export function listRecurring(ctx: Ctx): RecurringTodo[] {
       (latest, m) => (m.doneAt !== null && (latest === null || m.doneAt > latest) ? m.doneAt : latest),
       null,
     );
-    const ended = open.status === "done";
+    const ended = isEnded(open.status);
     const plan = chain.map((m) => plans.get(m.id)).find((p) => p !== undefined) ?? null;
     out.push({
       todo,
