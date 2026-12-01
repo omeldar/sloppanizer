@@ -124,6 +124,9 @@ const MATRIX: [method: string, path: string, access: Access][] = [
   ["GET", "/tokens", "session"],
   ["POST", "/tokens", "session"],
   ["DELETE", "/tokens/1", "session"],
+  ["GET", "/intake-keys", "session"],
+  ["POST", "/intake-keys", "session"],
+  ["DELETE", "/intake-keys/1", "session"],
   ["POST", "/restore?name=a.zip", "session"],
   ["GET", "/restore/backups", "session"],
   ["GET", "/restore/backups/x.zip", "session"],
@@ -196,7 +199,8 @@ describe("access on every API route", () => {
       `${method} ${shape(path)}`.replace(/:\w+/g, ":p"),
     ).toSorted();
     // /health is public and checked in security.test.ts, the calendar feed (secret link) in calendar.test.ts,
-    // the phone's drawing link (a token header) in drawings.test.ts;
+    // the phone's drawing link (a token header) in drawings.test.ts, the intake of other websites (an
+    // intake key in the body) in intake.test.ts;
     // the sign-in, account and admin routes have
     // their own access rules and tests (auth-*.test.ts, admin.test.ts).
     const real = registered
@@ -205,6 +209,7 @@ describe("access on every API route", () => {
           route !== "GET /health" &&
           route !== "GET /calendar/:file" &&
           !route.endsWith(" /draw-handoff") &&
+          route !== "POST /intake" &&
           !isAccountRoute(route),
       )
       .map((route) => route.replace(/:\w+/g, ":p"))

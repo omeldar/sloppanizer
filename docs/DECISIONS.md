@@ -661,3 +661,46 @@ so it is left out.
 **Release:** the server must be newer than the web app that shows it (a new notification kind and field):
 a minor release (1.4.0). Until the web app is reloaded after the server update, an old tab may fail to
 read the notification list; the "reload" banner covers it.
+
+## 2026-11-30 Intake keys: reports from other websites into a project (#60)
+
+Eldar wants every site of his (GoH, couchcast, racing, …) to have a "report a bug / request a feature" form
+whose reports land in a Sloppanizer project per site, as the in-app form does for Sloppanizer.
+
+**A key of its own kind, not an API token.** API tokens open the whole account (read, or read and write)
+and pass the general auth hook. An intake key (`spi_…`, own table `intake_keys`, migration 0021) is checked
+only by `POST /api/v1/intake` and can do one thing: add a todo to the project it was made for. It cannot
+read, cannot pick another project, labels, people or dates, and is never accepted as a bearer token
+anywhere else. Only its sha256 is stored; the raw key is shown once, like tokens. Managing keys is a
+browser-session route (tokens get 403), like token management.
+
+**Made for the browser, so public by design.** Most of the sites are static or have no backend of their
+own, so the form posts straight from the visitor's browser and the key is in the page. Everything is built
+on the key being known to anyone:
+- an allowlist of sites per key, checked against the browser's `Origin` (a key with no sites works from
+  servers only; `Origin: null` from sandboxed pages counts as a browser and is refused). It keeps other
+  websites from using the key in their visitors' browsers; a script can fake `Origin`, so it is not the
+  defence against spam;
+- limits that are: 10 reports per 10 minutes per IP and the key's own hourly limit (default 30, at most
+  500), in memory like the other limiters (one container), 32 KB bodies, field lengths, unknown fields
+  refused;
+- a hidden honeypot field; a filled-in one is answered "received" and dropped, so bots learn nothing;
+- revocation at once, and the key dies with its project.
+The preflight is answered for any origin (the actual report is refused when the site is not listed); no
+credentials are ever allowed. `POST /intake` is handled before the general "requests from other sites"
+check in `http/security.ts`, which stays as it was for every other route, MCP and OAuth included.
+
+**Untrusted text stays text.** The todo's description starts with one line from the key's own settings
+(key name, `source::<site>`, the origin), then everything the visitor sent (page, name, contact,
+description) inside one fenced plain-text block whose fence is longer than any backtick run in the text,
+so links, images (no tracking pixels on opening the todo) and Markdown do nothing and the text cannot
+break out. The title is folded to one line. Labels are `type::bug`/`type::feature` and `source::<site>`,
+created in the account when missing; the source comes from the key, never from the request.
+
+**No `agent` label, on purpose.** Incoming reports are written by strangers; the scheduled agent works on
+todos labelled `agent`. A report must never start autonomous work by itself, so the endpoint never sets it
+(not even if the account has the label or the visitor asks), and Eldar adds it by hand after reading.
+
+**Own projects only for now.** Keys are made for the account's own projects. Reports into a shared project,
+a notification when a report arrives, and an edit form for a key's sites and limit (today: revoke and make
+a new one) are follow-ups.

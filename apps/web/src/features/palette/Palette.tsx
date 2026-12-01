@@ -78,6 +78,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     ...(session
       ? [
           { name: "API tokens", to: "/settings/tokens" },
+          { name: "Intake keys", to: "/settings/intake" },
           { name: "Files", to: "/settings/files" },
         ]
       : []),

@@ -112,9 +112,9 @@ function userTables(sqlite: Database.Database): string[] {
 const expectedShape = (table: string) => ({
   accountNotNull: true,
   cascadesFromAccounts: true,
-  // api_tokens: global id (tokens are auth objects), UNIQUE (account_id, id) instead.
+  // api_tokens and intake_keys: global id (keys are auth objects), UNIQUE (account_id, id) instead.
   key:
-    table === "api_tokens"
+    table === "api_tokens" || table === "intake_keys"
       ? ["id"]
       : (ID_TABLES as readonly string[]).includes(table)
         ? ["account_id", "id"]
@@ -125,9 +125,9 @@ describe("baseline migration", () => {
   it("counts on from the single-user versions, so every single-user export (8 or lower) is older", () => {
     const { db } = freshDb();
     // The baseline (9), then one per migration: 0001 oauth, 0002 planner and links, 0003 calendar feed, 0004 ai
-    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings, 0019 oauth refresh tokens, 0020 feedback reports.
-    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 21);
-    expect(schemaVersion(db)).toBe(29);
+    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings, 0019 oauth refresh tokens, 0020 feedback reports, 0021 intake keys.
+    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 22);
+    expect(schemaVersion(db)).toBe(30);
   });
 
   it("gives every user table an account_id and every id table the key (account_id, id)", () => {

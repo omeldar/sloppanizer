@@ -43,6 +43,7 @@ import { searchRoutes } from "./routes/search.ts";
 import { settingsRoutes } from "./routes/settings.ts";
 import { todoRelationRoutes } from "./routes/todo-relations.ts";
 import { todoRoutes } from "./routes/todos.ts";
+import { intakeRoutes } from "./routes/intake.ts";
 import { tokenRoutes } from "./routes/tokens.ts";
 import { topicRoutes } from "./routes/topics.ts";
 import type { Deps } from "./routes/types.ts";
@@ -165,6 +166,7 @@ export async function buildApp(options: BuildOptions) {
   drawingRoutes(app, deps, auth);
   searchRoutes(app, deps);
   tokenRoutes(app, deps);
+  intakeRoutes(app, deps, auth);
   exportRoutes(app, deps);
   settingsRoutes(app, deps);
   restoreRoutes(app, deps);

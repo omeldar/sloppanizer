@@ -411,6 +411,40 @@ export const apiTokens = sqliteTable(
   ],
 );
 
+/**
+ * Intake keys (#60): write-only keys another website uses to add a report as a todo to one project. Only
+ * the sha256 of the raw key is stored. Global id like api_tokens (an auth object, never shown as #id).
+ */
+export const intakeKeys = sqliteTable(
+  "intake_keys",
+  {
+    id: integer("id").primaryKey(),
+    accountId: accountId(),
+    projectId: integer("project_id").notNull(),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    keyHash: text("key_hash").notNull().unique(),
+    /** The site, for the source::<site> label. */
+    source: text("source").notNull(),
+    /** JSON array of origins that may use it from a browser. */
+    allowedOrigins: text("allowed_origins").notNull().default("[]"),
+    limitPerHour: integer("limit_per_hour").notNull().default(30),
+    createdAt: text("created_at").notNull(),
+    lastUsedAt: text("last_used_at"),
+    useCount: integer("use_count").notNull().default(0),
+    revokedAt: text("revoked_at"),
+  },
+  (t) => [
+    unique("intake_keys_account_id_unique").on(t.accountId, t.id),
+    foreignKey({
+      name: "intake_keys_project_fk",
+      columns: [t.accountId, t.projectId],
+      foreignColumns: [projects.accountId, projects.id],
+    }).onDelete("cascade"),
+    index("intake_keys_account_idx").on(t.accountId),
+  ],
+);
+
 /** Comments in a todo's thread. Delete is permanent. */
 export const comments = sqliteTable(
   "comments",

@@ -1,0 +1,59 @@
+/* Intake keys (#60): the token page's bay with its own columns. */
+.bay {
+  --cols: minmax(0, 1.3fr) 104px minmax(0, 1fr) minmax(0, 1.3fr) 96px 132px 84px;
+}
+
+.cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.source {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-weight: 400;
+}
+
+.snippet {
+  flex: 1 1 360px;
+  min-width: 0;
+  max-height: 240px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  white-space: pre;
+}
+
+.sites {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  resize: vertical;
+}
+
+@media (max-width: 900px) {
+  .bay {
+    --cols: minmax(0, 1fr) minmax(0, 1fr) 84px;
+  }
+  .bay > li > :nth-child(2),
+  .bay > li > :nth-child(4),
+  .bay > li > :nth-child(5),
+  .bay > li > :nth-child(6) {
+    display: none;
+  }
+}
