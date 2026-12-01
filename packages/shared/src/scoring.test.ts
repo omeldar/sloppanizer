@@ -203,8 +203,9 @@ describe("in progress and totals", () => {
 describe("rankTodos", () => {
   const options = { today: TODAY, timeZone: TZ };
 
-  it("leaves out done todos and lists blocked ones apart, oldest first", () => {
+  it("leaves out done and closed todos and lists blocked ones apart, oldest first", () => {
     const done = todo({ status: "done" });
+    const closed = todo({ status: "closed" });
     const blockedNew = todo({ status: "blocked", createdAt: "2026-11-10T08:00:00.000Z" });
     const blockedOld = todo({
       status: "blocked",
@@ -212,7 +213,7 @@ describe("rankTodos", () => {
       priority: "critical",
     });
     const open = todo();
-    const result = rankTodos([done, blockedNew, open, blockedOld], { ...options, mode: "smart" });
+    const result = rankTodos([done, closed, blockedNew, open, blockedOld], { ...options, mode: "smart" });
     expect(result.items.map((i) => i.todo)).toEqual([open]);
     expect(result.blocked).toEqual([blockedOld, blockedNew]);
   });
@@ -367,5 +368,30 @@ describe("scoring with links", () => {
     expect(waitingReason(waiting)).toEqual({ kind: "waiting", label: "waiting on #12", points: 0 });
     expect(waitingReason(free)).toBeNull();
     expect(activeBlockers({})).toEqual([]);
+  });
+});
+
+const ref = (id: number, status: "open" | "done" | "closed") => ({ id, title: `#${id}`, status });
+
+describe("closed todos in links", () => {
+  const base = {
+    status: "open" as const,
+    createdAt: "2026-11-11T08:00:00.000Z",
+    lastActivityAt: "2026-11-11T08:00:00.000Z",
+    dueOn: null,
+    plannedOn: null,
+    labels: [],
+  };
+
+  it("a closed blocker blocks nothing any more, and blocking a closed todo earns nothing", () => {
+    const waiting = { ...base, id: 1, links: { blocks: [], blockedBy: [ref(2, "closed"), ref(3, "done")] } };
+    expect(activeBlockers(waiting)).toEqual([]);
+    expect(waitingReason(waiting)).toBeNull();
+    const still = { ...base, id: 1, links: { blocks: [], blockedBy: [ref(2, "closed"), ref(4, "open")] } };
+    expect(activeBlockers(still).map((t) => t.id)).toEqual([4]);
+    const at = { today: TODAY, timeZone: TZ };
+    const plain = scoreTodo({ ...base, id: 1 }, at).score;
+    const blocker = { ...base, id: 1, links: { blocks: [ref(5, "closed"), ref(6, "open")], blockedBy: [] } };
+    expect(scoreTodo(blocker, at).score).toBe(plain + 5);
   });
 });

@@ -1,7 +1,7 @@
 import { daysBetween, daysSince, toLocalDate } from "./dates.ts";
 import type { NextMode, Reason } from "./entities.ts";
 import { type Priority, priorityOf } from "./labels.ts";
-import type { TodoStatus } from "./primitives.ts";
+import { isEnded, type TodoStatus } from "./primitives.ts";
 
 /** Points of the Next up score. */
 export const SCORE = {
@@ -51,9 +51,9 @@ export interface LinkedTodo {
   status: TodoStatus;
 }
 
-/** The blockers that are not done yet: while there is one, the todo waits. */
+/** The blockers that are still open (not done or closed): while there is one, the todo waits. */
 export function activeBlockers(todo: Pick<ScorableTodo, "links">): LinkedTodo[] {
-  return (todo.links?.blockedBy ?? []).filter((t) => t.status !== "done");
+  return (todo.links?.blockedBy ?? []).filter((t) => !isEnded(t.status));
 }
 
 /** "waiting on #12" (and more ids) for a todo with active blockers, else null. */
@@ -116,7 +116,7 @@ export function scoreTodo(todo: ScorableTodo, ctx: ScoreContext): ScoreResult {
 
   if (todo.status === "in_progress") add(SCORE.inProgress, { kind: "in_progress", label: "in progress" });
 
-  const blocking = (todo.links?.blocks ?? []).filter((t) => t.status !== "done").length;
+  const blocking = (todo.links?.blocks ?? []).filter((t) => !isEnded(t.status)).length;
   if (blocking > 0) {
     add(Math.min(SCORE.blocksCap, SCORE.blocksPer * blocking), {
       kind: "blocks",
@@ -191,7 +191,7 @@ export interface Ranked<T> {
 }
 
 /**
- * Ranks todos for Next up. Done todos are left out; blocked ones, and active todos with a blocker
+ * Ranks todos for Next up. Done and closed todos are left out; blocked ones, and active todos with a blocker
  * that is not done (waitingReason), go to `blocked`.
  */
 export function rankTodos<T extends ScorableTodo>(todos: readonly T[], options: RankOptions): Ranked<T> {
@@ -199,7 +199,7 @@ export function rankTodos<T extends ScorableTodo>(todos: readonly T[], options: 
   const scored: Scored<T>[] = [];
   const blocked: T[] = [];
   for (const todo of todos) {
-    if (todo.status === "done") continue;
+    if (isEnded(todo.status)) continue;
     if (todo.status === "blocked" || activeBlockers(todo).length > 0) blocked.push(todo);
     else scored.push({ todo, ...scoreTodo(todo, ctx) });
   }

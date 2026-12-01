@@ -8,7 +8,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { STATUS_LABELS, type Todo } from "@organizer/shared";
+import { isEnded, STATUS_LABELS, type Todo } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, type Ref, useRef, useState } from "react";
 import { Menu } from "../../../components/Menu.tsx";
@@ -159,7 +159,7 @@ function SubtaskRow({
   onMoveOut: () => void;
 }) {
   const sortable = useSortable({ id: todo.id });
-  const done = todo.status === "done";
+  const done = isEnded(todo.status);
   const style: CSSProperties = {
     transform: CSS.Transform.toString(sortable.transform),
     transition: sortable.transition,

@@ -20,6 +20,16 @@ describe("boardColumns", () => {
     expect(columns.in_progress).toEqual([]);
   });
 
+  it("lists closed todos in the Done column, newest first with the done ones", () => {
+    const columns = boardColumns([
+      makeTodo({ id: 1, status: "open" }),
+      makeTodo({ id: 2, status: "closed" }),
+      makeTodo({ id: 3, status: "done" }),
+    ]);
+    expect(columns.done.map((t) => t.id)).toEqual([2, 3]);
+    expect(columns.open.map((t) => t.id)).toEqual([1]);
+  });
+
   it("shows an unsaved move to Done at the top of Done", () => {
     const columns = boardColumns(
       [makeTodo({ id: 1, status: "open" }), makeTodo({ id: 9, status: "done" })],
@@ -72,11 +82,12 @@ describe("board keys", () => {
     );
   });
 
-  it("asks for the last 14 days of done todos", async () => {
+  it("asks for the last 14 days of done and closed todos", async () => {
     const calls = mockApi(() => ({ body: page([]) }));
     renderWithApp(<BoardView filters={{ projectId: "inbox" }} />);
     await screen.findByRole("region", { name: "Done" });
     const done = calls.find((c) => c.path.includes("status=done"));
+    expect(done?.path).toMatch(/status=done(%2C|,)closed/);
     expect(done?.path).toMatch(/doneAfter=\d{4}-\d{2}-\d{2}/);
     expect(done?.path).toContain("projectId=inbox");
   });

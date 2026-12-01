@@ -1,4 +1,4 @@
-import { describeRecurrence, type Todo, waitingReason } from "@organizer/shared";
+import { describeRecurrence, isEnded, type Todo, waitingReason } from "@organizer/shared";
 import styles from "./TodoFacts.module.css";
 
 /** Subtasks and checklist items together, e.g. "2/5"; null when the todo has neither. */
@@ -18,15 +18,16 @@ export function hasFacts(todo: Todo): boolean {
   return (
     progressText(todo) !== null ||
     todo.recurrence !== null ||
-    (todo.status !== "done" && waitingReason(todo) !== null)
+    todo.status === "closed" ||
+    (!isEnded(todo.status) && waitingReason(todo) !== null)
   );
 }
 
-/** Small step 3 facts on a strip: progress, a repeat glyph and "waiting on #12". */
+/** Small step 3 facts on a strip: progress, a repeat glyph, "waiting on #12", and "closed" for a closed todo. */
 export function TodoFacts({ todo, compact = false }: { todo: Todo; compact?: boolean }) {
   if (!hasFacts(todo)) return null;
   const progress = progressText(todo);
-  const waiting = todo.status === "done" ? null : waitingReason(todo);
+  const waiting = isEnded(todo.status) ? null : waitingReason(todo);
   return (
     <span className={styles.facts}>
       {progress && (
@@ -39,6 +40,11 @@ export function TodoFacts({ todo, compact = false }: { todo: Todo; compact?: boo
       {waiting && compact && (
         <span className={styles.waiting} title={waiting.label}>
           waiting
+        </span>
+      )}
+      {todo.status === "closed" && (
+        <span className={styles.closed} title="Closed without being done">
+          closed
         </span>
       )}
     </span>

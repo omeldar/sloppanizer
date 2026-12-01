@@ -2,6 +2,7 @@ import {
   addDays,
   type BlockOccurrence,
   canRepeatPlan,
+  isEnded,
   type MeetingOccurrence,
   type SeriesScope,
   type Todo,
@@ -683,7 +684,7 @@ export function PlannerPage() {
                         {...shared}
                         title={occurrence.todo.title}
                         color={occurrence.project?.color}
-                        done={occurrence.todo.status === "done"}
+                        done={isEnded(occurrence.todo.status)}
                         repeats
                         onOpen={() => setOpenRepeat(occurrence)}
                         // A planned date of a repeat asks which dates the move is for; Cancel puts it back.
@@ -706,7 +707,7 @@ export function PlannerPage() {
                       title={blockTitle(block)}
                       source={blockSource(block, me)}
                       color={blockColor(block)}
-                      done={block.todo?.status === "done"}
+                      done={block.todo ? isEnded(block.todo.status) : false}
                       onOpen={() => setDraft(draftOf(block))}
                       onDrop={(deltaMin, dayOffset, mode) =>
                         update.mutate(

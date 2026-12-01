@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6852d76f-c71b-41a3-8e46-9fc45d1c21d7",
+  "id": "cc28b6e1-19a1-47d2-90c0-82b19647eb3d",
   "prevId": "b019e3fd-7d8e-49ef-bd5d-f965aeb1cae0",
   "tables": {
     "accounts": {
@@ -763,6 +763,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "refresh_hash": {
+          "name": "refresh_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "scope": {
           "name": "scope",
           "type": "text",
@@ -800,6 +807,13 @@
         }
       },
       "indexes": {
+        "oauth_grants_refresh_hash_unique": {
+          "name": "oauth_grants_refresh_hash_unique",
+          "columns": [
+            "refresh_hash"
+          ],
+          "isUnique": true
+        },
         "oauth_grants_account_idx": {
           "name": "oauth_grants_account_idx",
           "columns": [
@@ -845,66 +859,6 @@
           "value": "\"oauth_grants\".\"scope\" IN ('read','write')"
         }
       }
-    },
-    "oauth_refresh_tokens": {
-      "name": "oauth_refresh_tokens",
-      "columns": {
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "grant_id": {
-          "name": "grant_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "oauth_refresh_tokens_grant_idx": {
-          "name": "oauth_refresh_tokens_grant_idx",
-          "columns": [
-            "grant_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "oauth_refresh_tokens_grant_id_oauth_grants_id_fk": {
-          "name": "oauth_refresh_tokens_grant_id_oauth_grants_id_fk",
-          "tableFrom": "oauth_refresh_tokens",
-          "tableTo": "oauth_grants",
-          "columnsFrom": [
-            "grant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "passkeys": {
       "name": "passkeys",
@@ -4696,7 +4650,7 @@
       "checkConstraints": {
         "todos_status_check": {
           "name": "todos_status_check",
-          "value": "\"todos\".\"status\" IN ('open','in_progress','blocked','done')"
+          "value": "\"todos\".\"status\" IN ('open','in_progress','blocked','done','closed')"
         },
         "todos_title_check": {
           "name": "todos_title_check",

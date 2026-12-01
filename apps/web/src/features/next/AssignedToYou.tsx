@@ -1,4 +1,11 @@
-import { type BulkPatch, PRIORITIES, PRIORITY_SCOPE, type Todo, type TodoStatus } from "@organizer/shared";
+import {
+  type BulkPatch,
+  isEnded,
+  PRIORITIES,
+  PRIORITY_SCOPE,
+  type Todo,
+  type TodoStatus,
+} from "@organizer/shared";
 import { useState } from "react";
 import { StripRow } from "../../components/strip/StripRow.tsx";
 import stripStyles from "../../components/strip/Strip.module.css";
@@ -25,6 +32,7 @@ const STATUSES: { status: TodoStatus; label: string; text: string }[] = [
   { status: "in_progress", label: "In progress", text: "in progress" },
   { status: "blocked", label: "Blocked", text: "blocked" },
   { status: "done", label: "Done", text: "done" },
+  { status: "closed", label: "Closed", text: "closed" },
 ];
 
 /**
@@ -82,7 +90,7 @@ export function AssignedToYou() {
 
   const toggle = async (spaceId: number, todo: Todo) => {
     const previous = todo.status;
-    const next: TodoStatus = previous === "done" ? "open" : "done";
+    const next: TodoStatus = isEnded(previous) ? "open" : "done";
     if (!(await change(spaceId, todo, next))) return;
     toast.show({
       message: next === "done" ? `Marked "${todo.title}" done` : `Reopened "${todo.title}"`,

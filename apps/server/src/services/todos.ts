@@ -1,5 +1,6 @@
 import {
   ACTIVE_STATUSES,
+  isEnded,
   applyLabelChange,
   buildNextUp,
   countChecklist,
@@ -164,14 +165,15 @@ function todoRelations(sc: Scoped, rows: readonly TodoRow[]) {
     for (const c of sc.db
       .select({
         parentId: todos.parentId,
-        total: count(),
+        // Closed subtasks are not part of the work any more, so they leave the total.
+        total: sql<number>`sum(${todos.status} <> 'closed')`,
         done: sql<number>`sum(${todos.status} = 'done')`,
       })
       .from(todos)
       .where(owned(sc, todos, inArray(todos.parentId, part)))
       .groupBy(todos.parentId)
       .all()) {
-      if (c.parentId !== null) children.set(c.parentId, { total: c.total, done: Number(c.done) });
+      if (c.parentId !== null) children.set(c.parentId, { total: Number(c.total), done: Number(c.done) });
     }
     for (const t of sc.db
       .select({ id: todos.id, title: todos.title, status: todos.status, prev: todos.recurrencePrevId })
@@ -245,7 +247,7 @@ export function insertTodo(
     position: extra.position ?? 0,
     createdAt: at,
     updatedAt: at,
-    doneAt: status === "done" ? at : null,
+    doneAt: isEnded(status) ? at : null,
     lastActivityAt: at,
     recurrence: extra.recurrence ?? null,
     recurrencePrevId: extra.recurrencePrevId ?? null,
@@ -379,7 +381,7 @@ export function createTodo(ctx: Ctx, actor: string, input: CreateTodo): Todo {
     }
     // A new todo of a shared project with a planned day and nobody named is the planner's.
     const planner =
-      input.plannedOn && input.assignee === undefined && input.status !== "done"
+      input.plannedOn && input.assignee === undefined && !isEnded(input.status ?? "open")
         ? plannerAssignee(sc, ctx.callerId, null)
         : undefined;
     const todo = insertTodo(
@@ -617,8 +619,9 @@ function applyChange(
   }
   if (change.status !== undefined && change.status !== current.status) {
     set.status = change.status;
-    if (change.status === "done") set.doneAt = at;
-    else if (current.status === "done") set.doneAt = null;
+    // doneAt is when it ended, done or closed; a move between the two keeps it.
+    if (isEnded(change.status) && !isEnded(current.status)) set.doneAt = at;
+    else if (!isEnded(change.status)) set.doneAt = null;
     event("status_changed", { from: current.status, to: change.status });
   }
   if (change.projectId !== undefined && change.projectId !== current.projectId) {
@@ -758,10 +761,11 @@ function applyChange(
 /**
  * Planning assigns (S5#13): a todo of a shared project that gets a planned day or planned time while
  * nobody is on it goes to the member who planned it. The username to assign, or undefined: own todos,
- * done todos, a todo someone is on already (it stays theirs), and callers that are no member.
+ * done or closed todos, a todo someone is on already (it stays theirs), and callers that are no member.
  */
 function plannerAssignee(sc: Scoped, callerId: number | undefined, current: Todo | null): string | undefined {
-  if (callerId === undefined || current?.assignee != null || current?.status === "done") return undefined;
+  if (callerId === undefined || current?.assignee != null || (current && isEnded(current.status)))
+    return undefined;
   if (!isAssignable(sc.db, sc.accountId, callerId)) return undefined;
   return assigneesById(sc.db, [callerId]).get(callerId)?.username;
 }
@@ -775,7 +779,7 @@ function withPlanner(
 ): UpdateTodo {
   const plans =
     change.plannedOn !== undefined && change.plannedOn !== null && change.plannedOn !== current.plannedOn;
-  if (!plans || change.assignee !== undefined || change.status === "done") return change;
+  if (!plans || change.assignee !== undefined || (change.status && isEnded(change.status))) return change;
   const assignee = plannerAssignee(sc, callerId, current);
   return assignee === undefined ? change : { ...change, assignee };
 }
@@ -801,7 +805,7 @@ export function assignPlanner(
 
 /**
  * Time planned for a todo in the planner also plans the todo for that day (the Week view and the
- * planner's Day row read the planned day), recorded as a normal date change. Done todos stay as they are.
+ * planner's Day row read the planned day), recorded as a normal date change. Done and closed todos stay as they are.
  */
 export function planTodoOn(
   sc: Scoped,
@@ -812,7 +816,7 @@ export function planTodoOn(
   timeZone: string,
 ): void {
   const current = getTodo(sc, id);
-  if (current.status === "done" || current.plannedOn === day) return;
+  if (isEnded(current.status) || current.plannedOn === day) return;
   applyChange(sc, at, actor, current, { plannedOn: day }, timeZone);
 }
 
@@ -972,7 +976,7 @@ function listConditions(sc: Scoped & { callerId?: number }, query: TodoListQuery
   if (query.actionNeeded === false) conditions.push(isNull(todos.actionNeeded));
   if (query.doneAfter !== undefined) {
     const start = startOfLocalDay(query.doneAfter, timeZone).toISOString();
-    conditions.push(sql`(${todos.status} <> 'done' OR ${todos.doneAt} >= ${start})`);
+    conditions.push(sql`(${todos.status} NOT IN ('done','closed') OR ${todos.doneAt} >= ${start})`);
   }
   return owned(sc, todos, ...conditions);
 }

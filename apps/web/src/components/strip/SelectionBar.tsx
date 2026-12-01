@@ -33,6 +33,7 @@ const STATUSES: { status: TodoStatus; label: string }[] = [
   { status: "in_progress", label: "In progress" },
   { status: "blocked", label: "Blocked" },
   { status: "done", label: "Done" },
+  { status: "closed", label: "Closed" },
 ];
 
 const STATUS_TEXT: Record<TodoStatus, string> = {
@@ -40,6 +41,7 @@ const STATUS_TEXT: Record<TodoStatus, string> = {
   in_progress: "in progress",
   blocked: "blocked",
   done: "done",
+  closed: "closed",
 };
 
 type DialogKind = "project" | "addLabels" | "removeLabels" | "requestedBy" | "contacts" | "planned" | "due";

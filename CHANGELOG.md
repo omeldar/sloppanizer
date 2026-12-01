@@ -17,7 +17,7 @@ app shows "Sloppanizer is updating".
 - Bug reports and feature requests: when one is marked done (in the app, in bulk or through MCP), the
   user who sent it gets a notification in the bell, which opens what they sent: title, description (as
   plain text, as they wrote it, even if it was edited since), the page and the time. The link to the
-  sender is stored with the report (new table `feedback_reports`, migration 0020), not read from the
+  sender is stored with the report (new table `feedback_reports`, migration 0021), not read from the
   "Sent by" line. Reports sent before this release are linked by the migration through the requester the
   form set (their page is not recovered). MCP `list_notifications` lists them as `Bug report "<title>"`
   (S5#21).
@@ -27,6 +27,20 @@ app shows "Sloppanizer is updating".
   made before keep working: their access token runs out on its old date and the next refresh gives
   day-long ones. Under Settings, API tokens a connected app stays listed as active until the connection
   ends. The consent page says when the app registered (security review L9, #45).
+
+## 1.4.0 (2026-12-01)
+
+- Status "Closed": for a todo that will not be done (decided against, overtaken, not needed any more). It
+  ends the todo like Done: out of the lists, Next up, the week and the project's open count, it stops
+  blocking, a repeating one gets no next occurrence, and planning it changes nothing. Unlike Done it has
+  no duration and is not counted as done in Statistics (a standup lists it with the done ones, as
+  "Closed"); a closed subtask leaves its parent's progress total. The board has no column for it: closed todos sit in Done, marked "closed",
+  with the same "since" window. Set it from a todo's Status field, the selection bar, "Assigned to you"
+  or `update_todo` (MCP); "Mark done" on a closed todo reopens it. Lists take `status=closed`, and
+  "Show recently done" in a project lists closed todos too.
+- API and database: `status` accepts `closed`; `doneAt` is now the moment a todo ended, done or closed,
+  and is cleared when it is reopened. Migration 0019 widens the status check by rebuilding the todos
+  table on the first start, outside drizzle's transaction (see `src/db/rebuild-todos.ts`).
 
 ## 1.3.1 (2026-11-30)
 

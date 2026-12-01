@@ -1,4 +1,4 @@
-import { canRepeatPlan, type RecurringTodo, toLocalDate } from "@organizer/shared";
+import { canRepeatPlan, isEnded, type RecurringTodo, toLocalDate } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import { Button, EmptyState, ErrorState, Loading, PageHeader } from "../../components/ui.tsx";
@@ -90,7 +90,7 @@ function RecurringCard({ item }: { item: RecurringTodo }) {
         </Link>
         <span className={styles.id}>#{todo.id}</span>
         <span className={styles.spacer} />
-        {!item.ended && todo.status !== "done" && (
+        {!item.ended && !isEnded(todo.status) && (
           <Button size="sm" onClick={markDone} disabled={update.isPending}>
             Done
           </Button>

@@ -3,10 +3,11 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import {
   API_PREFIX,
+  isEnded,
   type MovedTodo,
   type MoveTodo,
-  type PersonRef,
   parseLabelName,
+  type PersonRef,
   SESSION_ACTOR,
   type Todo,
 } from "@organizer/shared";
@@ -401,7 +402,7 @@ export function moveTodo(
       );
 
       // The originals are done (directly: a repeat makes no next todo, the copy repeats instead).
-      const open = tree.filter((row) => row.status !== "done");
+      const open = tree.filter((row) => !isEnded(row.status));
       if (open.length > 0) {
         tx.update(todos)
           .set({ status: "done", doneAt: at, updatedAt: at, lastActivityAt: at })

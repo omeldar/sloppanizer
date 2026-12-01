@@ -178,6 +178,32 @@ describe("todoLine", () => {
 
 const blocker = (status: Todo["status"]) => ({ id: 12, title: "Buy rack", status });
 
+describe("todoLine for a closed todo", () => {
+  it("says closed with the date and no duration, and drops the relative due and the planned day", () => {
+    const line = todoLine(
+      todo({
+        status: "closed",
+        dueOn: "2026-11-09",
+        plannedOn: "2026-11-08",
+        doneAt: "2026-11-04T12:00:00.000Z",
+        durationMs: null,
+      }),
+      ctx,
+    );
+    expect(line).toBe(
+      "#142 closed | Renew SSL certs | project homelab | due 09.11.2026 | closed 04.11.2026 (not done)",
+    );
+  });
+
+  it("does not say waiting when the blocker is closed", () => {
+    const line = todoLine(
+      todo({ links: { blocks: [], blockedBy: [blocker("closed")], relatesTo: [] } }),
+      ctx,
+    );
+    expect(line).not.toContain("waiting");
+  });
+});
+
 describe("todoLine step 3 parts", () => {
   it("adds progress, waiting and repeat only when they apply", () => {
     expect(todoLine(todo(), ctx)).not.toMatch(/subtasks|checklist|waiting|repeats/);

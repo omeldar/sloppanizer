@@ -19,7 +19,9 @@ they sat untouched, and tells you why each one is where it is.
   app's theme. A diagram with a mistake shows its text and what is wrong.
 - Draw in any Markdown field: a canvas for mouse, finger or pen, or "Draw on your phone" with a QR code (the
   phone needs no sign-in). Drawings keep their strokes, so they can be edited later or copied for a new one.
-- Board (Open, In progress, Blocked, Done) and a week planner, both with drag and drop and keys.
+- Board (Open, In progress, Blocked, Done) and a week planner, both with drag and drop and keys. A fifth
+  status, Closed, is for todos that will not be done (decided against, overtaken): it leaves the lists
+  like Done, and shows in the Done column marked "closed".
 - Projects open as a list or a board, as you choose in Settings (saved to your account).
 - Statistics: worked time (planned time that has already happened) per project, requester and week,
   meetings (also per person in them), created vs done, when you work, done per day and how long todos took, as charts and tables.

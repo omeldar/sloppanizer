@@ -1,4 +1,4 @@
-import type { SearchHit } from "@organizer/shared";
+import { isEnded, type SearchHit } from "@organizer/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { type ReactNode, useState } from "react";
@@ -112,7 +112,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
               <span className={styles.mono}>#{typedId}</span>
               {byId ? (
                 <>
-                  <span className={styles.text} data-done={byId.status === "done" || undefined}>
+                  <span className={styles.text} data-done={isEnded(byId.status) || undefined}>
                     {byId.title}
                   </span>
                   <span className={styles.meta}>{byId.project?.name ?? "Inbox"}</span>
@@ -252,7 +252,7 @@ function HitLine({ hit }: { hit: SearchHit }) {
   return (
     <>
       {hit.kind === "todo" && <span className={styles.mono}>#{hit.id}</span>}
-      <span className={styles.text} data-done={hit.status === "done" || undefined}>
+      <span className={styles.text} data-done={(hit.status !== null && isEnded(hit.status)) || undefined}>
         {hit.title}
         {hit.snippet && hit.snippet !== hit.title && hit.kind !== "person" && (
           <span className={styles.snippet}>

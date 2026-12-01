@@ -1,4 +1,4 @@
-import { STATUS_LABELS, type Todo, type TodoRef } from "@organizer/shared";
+import { isEnded, STATUS_LABELS, type Todo, type TodoRef } from "@organizer/shared";
 import { Link } from "@tanstack/react-router";
 import { useToast } from "../../../components/toast/ToastProvider.tsx";
 import { Button } from "../../../components/ui.tsx";
@@ -22,8 +22,8 @@ export function linkedIds(todo: Todo): number[] {
 /** "Waiting on #12" at the top of a todo that has open blockers. */
 export function WaitingLine({ todo }: { todo: Todo }) {
   // Same rule as the shared activeBlockers, with titles.
-  const blockers = todo.links.blockedBy.filter((b) => b.status !== "done");
-  if (blockers.length === 0 || todo.status === "done") return null;
+  const blockers = todo.links.blockedBy.filter((b) => !isEnded(b.status));
+  if (blockers.length === 0 || isEnded(todo.status)) return null;
   return (
     <p className={styles.waiting} role="note">
       Waiting on{" "}
@@ -69,7 +69,7 @@ export function Links({ todo, onAdd }: { todo: Todo; onAdd: () => void }) {
               <li
                 key={other.id}
                 className={`${styles.row} ${styles.linkRow}`}
-                data-done={other.status === "done" || undefined}
+                data-done={isEnded(other.status) || undefined}
               >
                 <span className={styles.rowId}>#{other.id}</span>
                 <Link to="/todos/$id" params={{ id: String(other.id) }} className={styles.rowTitle}>

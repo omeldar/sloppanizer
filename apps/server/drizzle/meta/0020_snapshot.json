@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a0593435-b404-42b7-8da1-b112c628bd5f",
-  "prevId": "6852d76f-c71b-41a3-8e46-9fc45d1c21d7",
+  "id": "6852d76f-c71b-41a3-8e46-9fc45d1c21d7",
+  "prevId": "cc28b6e1-19a1-47d2-90c0-82b19647eb3d",
   "tables": {
     "accounts": {
       "name": "accounts",
@@ -1971,131 +1971,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "feedback_reports": {
-      "name": "feedback_reports",
-      "columns": {
-        "account_id": {
-          "name": "account_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "todo_id": {
-          "name": "todo_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reporter_id": {
-          "name": "reporter_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
-        "page": {
-          "name": "page",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "feedback_reports_reporter_idx": {
-          "name": "feedback_reports_reporter_idx",
-          "columns": [
-            "reporter_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "feedback_reports_account_id_accounts_id_fk": {
-          "name": "feedback_reports_account_id_accounts_id_fk",
-          "tableFrom": "feedback_reports",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "feedback_reports_reporter_id_accounts_id_fk": {
-          "name": "feedback_reports_reporter_id_accounts_id_fk",
-          "tableFrom": "feedback_reports",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "reporter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "feedback_reports_todo_fk": {
-          "name": "feedback_reports_todo_fk",
-          "tableFrom": "feedback_reports",
-          "tableTo": "todos",
-          "columnsFrom": [
-            "account_id",
-            "todo_id"
-          ],
-          "columnsTo": [
-            "account_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "feedback_reports_account_id_todo_id_pk": {
-          "columns": [
-            "account_id",
-            "todo_id"
-          ],
-          "name": "feedback_reports_account_id_todo_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "labels": {
       "name": "labels",
       "columns": {
@@ -2892,7 +2767,7 @@
       "checkConstraints": {
         "notifications_kind_check": {
           "name": "notifications_kind_check",
-          "value": "\"notifications\".\"kind\" IN ('assigned','mentioned','commented','action_needed','report_done')"
+          "value": "\"notifications\".\"kind\" IN ('assigned','mentioned','commented','action_needed')"
         }
       }
     },
@@ -4821,7 +4696,7 @@
       "checkConstraints": {
         "todos_status_check": {
           "name": "todos_status_check",
-          "value": "\"todos\".\"status\" IN ('open','in_progress','blocked','done')"
+          "value": "\"todos\".\"status\" IN ('open','in_progress','blocked','done','closed')"
         },
         "todos_title_check": {
           "name": "todos_title_check",

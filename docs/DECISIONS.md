@@ -633,7 +633,7 @@ and the reasons now share a column, and the button is centred next to it; one-li
 Eldar asked that a user who sent a bug report or feature request hears when it is set to done, with the
 title and description they sent readable again.
 
-**The link is a table, not the footer.** `feedback_reports` (migration 0020) holds, per todo the report
+**The link is a table, not the footer.** `feedback_reports` (migration 0021) holds, per todo the report
 form made in the Sloppanizer project, the sender's account and what they sent (kind, title, description,
 page, time). The "Sent by … (@username)" line stays in the description for the admins, but nothing reads
 it back. The row belongs to the Sloppanizer project's account (`account_id`, cascades with the todo) and
@@ -659,7 +659,7 @@ is not "done" for the sender and notifies nobody.
 so it is left out.
 
 **Release:** the server must be newer than the web app that shows it (a new notification kind and field):
-a minor release (1.4.0). Until the web app is reloaded after the server update, an old tab may fail to
+a minor release (1.5.0; 1.4.0 went out first, with the closed status). Until the web app is reloaded after the server update, an old tab may fail to
 read the notification list; the "reload" banner covers it.
 
 ## 2026-11-30 Intake keys: reports from other websites into a project (#60)
@@ -668,7 +668,7 @@ Eldar wants every site of his (GoH, couchcast, racing, …) to have a "report a 
 whose reports land in a Sloppanizer project per site, as the in-app form does for Sloppanizer.
 
 **A key of its own kind, not an API token.** API tokens open the whole account (read, or read and write)
-and pass the general auth hook. An intake key (`spi_…`, own table `intake_keys`, migration 0021) is checked
+and pass the general auth hook. An intake key (`spi_…`, own table `intake_keys`, migration 0022) is checked
 only by `POST /api/v1/intake` and can do one thing: add a todo to the project it was made for. It cannot
 read, cannot pick another project, labels, people or dates, and is never accepted as a bearer token
 anywhere else. Only its sha256 is stored; the raw key is shown once, like tokens. Managing keys is a
@@ -704,3 +704,53 @@ todos labelled `agent`. A report must never start autonomous work by itself, so 
 **Own projects only for now.** Keys are made for the account's own projects. Reports into a shared project,
 a notification when a report arrives, and an edit form for a key's sites and limit (today: revoke and make
 a new one) are follow-ups.
+
+## 2026-12-01 A "Closed" status without a board column
+
+Eldar asked for a status for todos that are over without being done ("not done but maybe decided not to
+do that"), and that it needs no column of its own on the board.
+
+**Closed is a second way to end a todo.** Done and closed share everything that means "out of the way":
+`ENDED_STATUSES` / `isEnded` in the shared package, used wherever `=== "done"` meant "no longer active"
+(lists and Next up, the week, blocking, subtask "mark children too", planner assignment, the recurring
+page, the calendar feed's strike-through). They differ where done means achievement: a duration, "done
+last 7 days", created vs done, people's done counts, and the next occurrence of a repeating todo exist
+only for done. A closed subtask leaves its parent's progress total (3 of 3 rather than 3 of 5 forever).
+`doneAt` is kept as the column name and now means "when it ended": the board's Done column and the standup
+list window on it, so closed todos age out of both like done ones.
+
+**No board column.** Closed todos sit in the Done column, newest first with the done ones, marked with a
+small "closed" chip (the same chip shows in every strip). Dropping a card on Done still means done; a
+done or closed card dropped back into Done stays what it is. Statistics do not count closed as done, and
+the standup lists a closed todo in its Done group with the status "Closed" on it.
+
+**The migration cannot widen the CHECK itself.** SQLite only changes a CHECK by rebuilding the table, and
+drizzle runs each migration in one transaction with foreign keys on, where `PRAGMA foreign_keys` is a
+no-op and `DROP TABLE todos` would cascade into twelve child tables. 0008 copied the children aside for
+`series`; for todos that would be twelve copies. So 0019 is a no-op that keeps the snapshot in step, and
+`openDb` runs `rebuildTodosForClosed` after the migrations: outside a transaction, foreign keys off, from
+the table's definition in `sqlite_master` (so later columns are carried along), checked with
+`foreign_key_check`, once, on the first start whose CHECK lacks `closed`. A fresh database goes the same
+way right after its baseline.
+
+## 2026-12-01 Migrations renumbered when 1.4.0 was merged back into dev
+
+1.4.0 went out from `main` with migration 0019_todo_closed while `dev` already had its own 0019-0021 (oauth
+refresh tokens, feedback reports, intake keys), all created earlier. drizzle 0.45 runs only migrations whose
+journal `when` is newer than the newest `created_at` in `__drizzle_migrations`, so prod, once on 1.4.0,
+would have skipped all three. In the merge, 0019_todo_closed keeps its number and time, and dev's three
+became 0020_oauth_refresh_tokens, 0021_feedback_reports and 0022_intake_keys with `when` set after it
+(1796133142760, ...143760, ...144760). Their SQL is unchanged; their snapshots gained the closed CHECK.
+
+A database that already ran dev's old numbering (staging, local dev databases) would run them again and
+fail. Before it starts on this version, move its rows to the new times (0019_todo_closed is then skipped
+there, which is fine: it is a no-op, and the rebuild runs on start regardless):
+
+```sql
+UPDATE __drizzle_migrations SET created_at = 1796133142760 WHERE created_at = 1795958192602;
+UPDATE __drizzle_migrations SET created_at = 1796133143760 WHERE created_at = 1796034913514;
+UPDATE __drizzle_migrations SET created_at = 1796133144760 WHERE created_at = 1796036484435;
+```
+
+To avoid this next time: a release from `main` that adds a migration while `dev` has unreleased ones
+should be merged back into `dev` at once, and the migration numbering fixed in that merge.

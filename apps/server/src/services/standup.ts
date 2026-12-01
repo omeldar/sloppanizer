@@ -1,6 +1,7 @@
 import {
   describeEvent,
   formatDate,
+  isEnded,
   type MarkInput,
   type MeetingNote,
   type MeetingNoteInput,
@@ -15,8 +16,8 @@ import {
   type StandupKind,
   type StandupQuery,
   startOfLocalDay,
-  toLocalDate,
   type TodoRef,
+  toLocalDate,
 } from "@organizer/shared";
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { comments, events, meetingNotes, standupMarks, todoLabels, todos } from "../db/schema.ts";
@@ -75,7 +76,7 @@ interface Listed extends Candidate {
 }
 
 /**
- * Todos that can be on a list: in progress or blocked, or done after `since` (the earliest window of
+ * Todos that can be on a list: in progress or blocked, or done or closed after `since` (the earliest window of
  * the lists asked for), with their label ids when a filter needs them.
  */
 function candidates(sc: Scoped, since: string, withLabels: boolean): Listed[] {
@@ -96,7 +97,7 @@ function candidates(sc: Scoped, since: string, withLabels: boolean): Listed[] {
         todos,
         or(
           inArray(todos.status, ["in_progress", "blocked"]),
-          and(eq(todos.status, "done"), gt(todos.doneAt, since)),
+          and(inArray(todos.status, ["done", "closed"]), gt(todos.doneAt, since)),
         ),
       ),
     )
@@ -289,7 +290,7 @@ export function standupLists(sc: Scoped, meetings: readonly MeetingRow[]): Map<n
   // When an unmarked todo moved into its status: the time of an item without news.
   const entered = statusSince(
     sc,
-    meetings.flatMap((m) => (open.get(m.id) ?? []).filter((t) => t.status !== "done" && !isMarked(m, t.id))),
+    meetings.flatMap((m) => (open.get(m.id) ?? []).filter((t) => !isEnded(t.status) && !isMarked(m, t.id))),
   );
 
   const found = new Map<number, Found[]>();

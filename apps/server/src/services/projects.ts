@@ -16,7 +16,7 @@ import { chunks } from "./sql.ts";
 type ProjectRow = typeof projects.$inferSelect;
 
 // Written out: drizzle renders select-list columns without their table, which a subquery would misread.
-const openCountSql = sql<number>`(SELECT count(*) FROM "todos" t WHERE t.account_id = "projects"."account_id" AND t.project_id = "projects"."id" AND t.status <> 'done')`;
+const openCountSql = sql<number>`(SELECT count(*) FROM "todos" t WHERE t.account_id = "projects"."account_id" AND t.project_id = "projects"."id" AND t.status IN ('open','in_progress','blocked'))`;
 
 const toProject = (row: Omit<ProjectRow, "accountId"> & { openCount: number }): Project => ({
   id: row.id,

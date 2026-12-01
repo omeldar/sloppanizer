@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Db, MIGRATIONS_DIR, openDb, SINGLE_USER_DATA_DIR, schemaVersion } from "../src/db/index.ts";
+import { rebuildTodosForClosed } from "../src/db/rebuild-todos.ts";
 import { ID_TABLES } from "../src/db/schema.ts";
 import { createOAuth } from "../src/services/oauth.ts";
 
@@ -125,9 +126,9 @@ describe("baseline migration", () => {
   it("counts on from the single-user versions, so every single-user export (8 or lower) is older", () => {
     const { db } = freshDb();
     // The baseline (9), then one per migration: 0001 oauth, 0002 planner and links, 0003 calendar feed, 0004 ai
-    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings, 0019 oauth refresh tokens, 0020 feedback reports, 0021 intake keys.
-    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 22);
-    expect(schemaVersion(db)).toBe(30);
+    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings, 0019 closed status, 0020 oauth refresh tokens, 0021 feedback reports, 0022 intake keys.
+    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 23);
+    expect(schemaVersion(db)).toBe(31);
   });
 
   it("gives every user table an account_id and every id table the key (account_id, id)", () => {
@@ -429,7 +430,7 @@ describe("oauth refresh tokens migration", () => {
     const file = tempFile();
     const old = new Database(file);
     old.pragma("foreign_keys = ON");
-    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0019_oauth_refresh_tokens") });
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0020_oauth_refresh_tokens") });
     const later = "2026-12-01T10:00:00.000Z";
     const raw = `spz_${"a".repeat(40)}`;
     old.exec(`
@@ -479,7 +480,7 @@ describe("feedback reports migration", () => {
     const file = tempFile();
     const old = new Database(file);
     old.pragma("foreign_keys = ON");
-    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0020_feedback_reports") });
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0021_feedback_reports") });
     old
       .prepare(
         `INSERT INTO accounts (id, username, display_name, time_zone, status, webauthn_user_id, created_at, updated_at)
@@ -515,7 +516,7 @@ describe("feedback reports migration", () => {
     const file = tempFile();
     const old = new Database(file);
     old.pragma("foreign_keys = ON");
-    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0020_feedback_reports") });
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0021_feedback_reports") });
     const add = old.prepare(
       `INSERT INTO accounts (id, username, display_name, time_zone, status, kind, webauthn_user_id, created_at, updated_at)
        VALUES (?, ?, ?, 'UTC', 'active', ?, ?, ?, ?)`,
@@ -576,6 +577,90 @@ describe("feedback reports migration", () => {
         page: null,
       },
     ]);
+    sqlite.close();
+  });
+});
+
+const todoColumns = (sqlite: Database.Database) =>
+  (sqlite.prepare("SELECT name FROM pragma_table_info('todos')").all() as { name: string }[]).map(
+    (c) => c.name,
+  );
+const todoIndexes = (sqlite: Database.Database) =>
+  (
+    sqlite
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'todos' AND sql IS NOT NULL",
+      )
+      .all() as { name: string }[]
+  )
+    .map((i) => i.name)
+    .toSorted();
+
+describe("closed status (todos rebuilt after migration 0019)", () => {
+  it("widens the CHECK and keeps every todo, its children and its indexes", () => {
+    const file = tempFile();
+    const old = new Database(file);
+    old.pragma("foreign_keys = ON");
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0019_todo_closed") });
+    const add = old.prepare(
+      `INSERT INTO accounts (id, username, display_name, time_zone, status, webauthn_user_id, created_at, updated_at)
+       VALUES (?, ?, ?, 'UTC', 'active', ?, ?, ?)`,
+    );
+    add.run(1, "anna", "Anna", "w-anna", T, T);
+    add.run(2, "bo", "Bo", "w-bo", T, T);
+    for (const account of [1, 2]) {
+      fillAccount(old, account);
+      fillMeetings(old, account);
+    }
+    old.exec(`
+      UPDATE todos SET parent_id = 1 WHERE account_id = 1 AND id = 2;
+      INSERT INTO todo_people VALUES (1, 1, 1, 'requester', '${T}');
+      INSERT INTO todo_labels VALUES (1, 1, 1);
+      INSERT INTO events (account_id, id, todo_id, actor, kind, data, created_at) VALUES (1, 1, 1, 'you', 'created', '{}', '${T}');
+    `);
+    expect(() => old.exec("UPDATE todos SET status = 'closed' WHERE account_id = 1 AND id = 1")).toThrow(
+      /CHECK constraint failed: todos_status_check/,
+    );
+    const todosBefore = old.prepare("SELECT * FROM todos ORDER BY account_id, id").all();
+    const columnsBefore = todoColumns(old);
+    const indexesBefore = todoIndexes(old);
+    const children = ["todo_people", "todo_labels", "events", "meeting_todos", "standup_marks"];
+    const countsBefore = children.map((table) => countOf(old, table));
+    expect(countsBefore.every((n) => n > 0)).toBe(true);
+    old.close();
+
+    const { $client: sqlite } = openDb(file);
+    expect(sqlite.prepare("SELECT * FROM todos ORDER BY account_id, id").all()).toEqual(todosBefore);
+    expect(todoColumns(sqlite)).toEqual(columnsBefore);
+    expect(todoIndexes(sqlite)).toEqual(indexesBefore);
+    expect(children.map((table) => countOf(sqlite, table))).toEqual(countsBefore);
+    expect(sqlite.pragma("foreign_key_check")).toEqual([]);
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name LIKE '__new%'").all()).toEqual([]);
+    sqlite.exec("UPDATE todos SET status = 'closed' WHERE account_id = 1 AND id = 1");
+    expect(() => sqlite.exec("UPDATE todos SET status = 'nope' WHERE account_id = 1 AND id = 2")).toThrow(
+      /CHECK constraint failed: todos_status_check/,
+    );
+    // The children still hang off the todos: deleting one deletes its thread and links.
+    sqlite.exec("DELETE FROM todos WHERE account_id = 1 AND id = 2");
+    sqlite.exec("DELETE FROM todos WHERE account_id = 1 AND id = 1");
+    expect(countOf(sqlite, "todo_people")).toBe(0);
+    expect(countOf(sqlite, "events")).toBe(0);
+    sqlite.close();
+
+    // A second open changes nothing (the CHECK names 'closed' already).
+    const again = openDb(file);
+    expect(rebuildTodosForClosed(again.$client)).toBe(false);
+    again.$client.close();
+  });
+
+  it("accepts closed in a fresh database", () => {
+    const { sqlite } = freshDb();
+    fillAccount(sqlite, 1);
+    sqlite.exec("UPDATE todos SET status = 'closed' WHERE account_id = 1 AND id = 1");
+    expect(sqlite.prepare("SELECT status FROM todos WHERE account_id = 1 AND id = 1").get()).toEqual({
+      status: "closed",
+    });
+    expect(rebuildTodosForClosed(sqlite)).toBe(false);
     sqlite.close();
   });
 });
