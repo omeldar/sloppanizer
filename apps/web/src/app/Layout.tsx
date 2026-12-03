@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { type CSSProperties, useState } from "react";
-import type { Project, Space } from "@organizer/shared";
+import type { Space } from "@organizer/shared";
 import { Menu } from "../components/Menu.tsx";
 import { Kbd } from "../components/ui.tsx";
 import { BrandMark } from "./BrandMark.tsx";
@@ -163,8 +163,7 @@ function Sidebar({ open }: { open: boolean }) {
   const projects = useProjects();
   const stats = useStats();
   const [newProject, setNewProject] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const setEditing = (project: Project) => setEditingId(project.id);
+  const [editing, setEditing] = useState<{ id: number; step: "edit" | "delete" } | null>(null);
   const active = (projects.data ?? []).filter((p) => p.archivedAt === null);
 
   return (
@@ -214,7 +213,19 @@ function Sidebar({ open }: { open: boolean }) {
             </Link>
             <Menu
               label={`${project.name} menu`}
-              items={[{ label: "Edit project", run: () => setEditing(project) }]}
+              items={[
+                { label: "Edit project", run: () => setEditing({ id: project.id, step: "edit" }) },
+                // A shared project's tab: its owners delete it under Share and settings (S5#24).
+                ...(inSpace
+                  ? []
+                  : [
+                      {
+                        label: "Delete project",
+                        danger: true,
+                        run: () => setEditing({ id: project.id, step: "delete" }),
+                      },
+                    ]),
+              ]}
               trigger={
                 <button
                   type="button"
@@ -256,8 +267,9 @@ function Sidebar({ open }: { open: boolean }) {
       <AccountSwitcher />
       <NewProjectDialog open={newProject} onOpenChange={setNewProject} />
       <EditProjectDialog
-        project={projects.data?.find((p) => p.id === editingId) ?? null}
-        onOpenChange={(on) => !on && setEditingId(null)}
+        project={projects.data?.find((p) => p.id === editing?.id) ?? null}
+        startWith={editing?.step}
+        onOpenChange={(on) => !on && setEditing(null)}
       />
     </nav>
   );

@@ -8,6 +8,15 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Dependencies: cross-spawn 7.1.2 (through the MCP SDK; GHSA-ghv9-86vm-4v8m, command injection on Windows),
+  minimatch 11.0.9 and glob 14.0.7 (through @fastify/static; GHSA-cf2h-pxjq-68xw and three moderate
+  advisories). Lockfile only.
+- Deleting a project (S5#24): "Delete project…" at the bottom of Edit project (the project page's button or
+  the sidebar's ⋯ menu), and "Delete project" in the sidebar menu, open a confirmation that says what
+  happens (its todos move to the Inbox with a line in each history, its notes stay without a project, its
+  intake keys are deleted) and asks to type the project's name. Deleting from the project's own page goes
+  to the Inbox. Only in your own tab: a shared project is still deleted by its owners under Share and
+  settings. Same `DELETE /api/v1/projects/{id}` as before; the server is unchanged.
 - Intake keys: your other websites can send bug reports and feature requests into one of your projects.
   Under Settings, Intake keys, a key is made for one project, a site name (label `source::<site>`), the
   sites that may use it from a browser and a limit per hour; it is shown once and can be revoked. Sites post

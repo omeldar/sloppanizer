@@ -2,22 +2,67 @@ import type { Project, UpdateProject } from "@organizer/shared";
 import { type FormEvent, useState } from "react";
 import { Dialog, DialogActions, DialogBody } from "../../components/Dialog.tsx";
 import { Button, Field, TextInput } from "../../components/ui.tsx";
-import { errorMessage } from "../../lib/api.ts";
+import { currentSpace, errorMessage } from "../../lib/api.ts";
 import { useUpdateProject } from "../../lib/queries.ts";
+import { DELETE_SUMMARY, DeleteProjectForm } from "./DeleteProject.tsx";
 import { ColorChoice } from "./NewProjectDialog.tsx";
 import styles from "./Projects.module.css";
 
-/** Name, description and color of a project; the slug (and with it the URL) stays. */
+/**
+ * Name, description and color of a project; the slug (and with it the URL) stays. At the bottom, in your
+ * own tab, "Delete project…" turns the dialog into the delete confirmation (S5#24); `startWith="delete"`
+ * opens it there (the sidebar menu's Delete project).
+ */
 export function EditProjectDialog({
   project,
   onOpenChange,
+  startWith = "edit",
 }: {
   project: Project | null;
   onOpenChange: (open: boolean) => void;
+  startWith?: "edit" | "delete";
 }) {
+  // null: the step the dialog was opened with. Reset whenever it closes.
+  const [step, setStep] = useState<"edit" | "delete" | null>(null);
+  const current = step ?? startWith;
+  // A shared project's tab: only its owners delete it, under Share and settings.
+  const canDelete = currentSpace() === null;
+  const deleting = canDelete && current === "delete";
+  const change = (open: boolean) => {
+    if (!open) setStep(null);
+    onOpenChange(open);
+  };
   return (
-    <Dialog open={project !== null} onOpenChange={onOpenChange} title="Edit project" width={420}>
-      {project && <EditProjectForm key={project.id} project={project} onDone={() => onOpenChange(false)} />}
+    <Dialog
+      open={project !== null}
+      onOpenChange={change}
+      title={deleting && project ? `Delete ${project.name}?` : "Edit project"}
+      description={deleting ? DELETE_SUMMARY : undefined}
+      width={deleting ? 460 : 420}
+    >
+      {project && (
+        <>
+          {/* Hidden, not unmounted, so Back returns to what was typed. */}
+          <div hidden={deleting}>
+            <EditProjectForm
+              key={project.id}
+              project={project}
+              onDone={() => change(false)}
+              onDelete={canDelete ? () => setStep("delete") : undefined}
+            />
+          </div>
+          {deleting && (
+            <DeleteProjectForm
+              key={project.id}
+              project={project}
+              // Opened straight to delete, there is nothing to go back to.
+              backLabel={startWith === "delete" ? "Keep it" : "Back"}
+              onBack={() => (startWith === "delete" ? change(false) : setStep("edit"))}
+              onDeleted={() => change(false)}
+            />
+          )}
+        </>
+      )}
     </Dialog>
   );
 }
@@ -35,7 +80,16 @@ export function projectPatch(
   };
 }
 
-function EditProjectForm({ project, onDone }: { project: Project; onDone: () => void }) {
+function EditProjectForm({
+  project,
+  onDone,
+  onDelete,
+}: {
+  project: Project;
+  onDone: () => void;
+  /** Offers "Delete project…" under the form; left out in a shared project's tab. */
+  onDelete?: () => void;
+}) {
   const update = useUpdateProject();
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
@@ -86,6 +140,19 @@ function EditProjectForm({ project, onDone }: { project: Project; onDone: () => 
           Save
         </Button>
       </DialogActions>
+      {onDelete && (
+        <section className={styles.dangerZone} aria-labelledby={`delete-project-${project.id}`}>
+          <div>
+            <h3 className={styles.dangerTitle} id={`delete-project-${project.id}`}>
+              Delete this project
+            </h3>
+            <p className={styles.dangerText}>Its todos move to the Inbox, its notes stay.</p>
+          </div>
+          <Button variant="danger" size="sm" onClick={onDelete}>
+            Delete project…
+          </Button>
+        </section>
+      )}
     </DialogBody>
   );
 }
