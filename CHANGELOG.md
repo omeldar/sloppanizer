@@ -8,6 +8,12 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Deleting a project (S5#24): "Delete project…" at the bottom of Edit project (the project page's button or
+  the sidebar's ⋯ menu), and "Delete project" in the sidebar menu, open a confirmation that says what
+  happens (its todos move to the Inbox with a line in each history, its notes stay without a project, its
+  intake keys are deleted) and asks to type the project's name. Deleting from the project's own page goes
+  to the Inbox. Only in your own tab: a shared project is still deleted by its owners under Share and
+  settings. Same `DELETE /api/v1/projects/{id}` as before; the server is unchanged.
 - Intake keys: your other websites can send bug reports and feature requests into one of your projects.
   Under Settings, Intake keys, a key is made for one project, a site name (label `source::<site>`), the
   sites that may use it from a browser and a limit per hour; it is shown once and can be revoked. Sites post

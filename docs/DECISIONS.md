@@ -754,3 +754,28 @@ UPDATE __drizzle_migrations SET created_at = 1796133144760 WHERE created_at = 17
 
 To avoid this next time: a release from `main` that adds a migration while `dev` has unreleased ones
 should be merged back into `dev` at once, and the migration numbering fixed in that merge.
+
+## 2026-12-03 Delete a project from Edit project (S5#24)
+
+A user (on 1.4.0) could not find how to delete a project and asked for it in the "Edit project" popup. 1.4.0
+had no way at all in the app: the API had `DELETE /projects/{id}`, the web app only New and Edit project.
+S5#23 (#56, open, not on `dev`) adds a delete on a separate `/projects/<slug>/settings` page.
+
+**In the dialog people already open.** Edit project gets a danger zone under Save ("Delete this project",
+one line on what happens, "Delete project…"). It turns the same dialog into the confirmation instead of
+stacking a second dialog: on phones dialogs are bottom sheets, and two sheets on top of each other read
+badly. Back returns to the edit form with what was typed (the form is hidden, not unmounted). The sidebar's
+⋯ menu also gets "Delete project", which opens the dialog straight at the confirmation (Keep it closes it).
+
+**Same rule and semantics as S5#23.** Type the project's name to enable the button (trimmed, case as
+shown); the server's delete is unchanged: todos to the Inbox with a `project_changed` line each, notes to
+no project, the project's intake keys deleted by their foreign key. The list of consequences counts open
+todos and active intake keys (keys only in the browser session, where they can be read). Deleting from the
+project's own page navigates to the Inbox, where its todos went; elsewhere the page stays.
+
+**One component for both places.** The confirmation (`DeleteProjectForm`, `deleteConsequences`) and
+`useDeleteProject` live in `features/projects/DeleteProject.tsx` and `lib/queries.ts`, written to match
+#56's so that, once #56 is rebased, its settings page imports them instead of keeping its own copy.
+
+**Own projects only.** In a shared project's tab neither the danger zone nor the menu item shows: a shared
+project is deleted by its owners under Share and settings, which stays the one place for that rule.

@@ -55,3 +55,42 @@
   outline: 2px solid var(--amber-line);
   outline-offset: -1px;
 }
+
+/* Edit project's bottom: deleting the project (S5#24), set apart from Save. */
+.dangerZone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.dangerTitle {
+  margin: 0;
+  color: var(--red);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.dangerText {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.consequences {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+.consequences li + li {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .dangerZone {
+    flex-wrap: wrap;
+  }
+}
