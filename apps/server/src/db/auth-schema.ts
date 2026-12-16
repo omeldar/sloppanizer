@@ -245,7 +245,8 @@ export const oauthClients = sqliteTable("oauth_clients", {
 
 /**
  * One account's consent to one client. Its access token is an API token of the account (token_id, so
- * it shows on the tokens page and revoking it ends the grant); the refresh token is stored as sha256.
+ * it shows on the tokens page and revoking it ends the grant); its refresh tokens are in
+ * oauth_refresh_tokens. expires_at is when the grant ends unless it is refreshed before.
  */
 export const oauthGrants = sqliteTable(
   "oauth_grants",
@@ -258,7 +259,6 @@ export const oauthGrants = sqliteTable(
       .notNull()
       .references(() => oauthClients.id, { onDelete: "cascade" }),
     tokenId: integer("token_id").notNull(),
-    refreshHash: text("refresh_hash").notNull().unique(),
     scope: text("scope", { enum: ["read", "write"] }).notNull(),
     createdAt: text("created_at").notNull(),
     refreshedAt: text("refreshed_at"),
@@ -269,6 +269,24 @@ export const oauthGrants = sqliteTable(
     index("oauth_grants_account_idx").on(t.accountId, t.clientId),
     check("oauth_grants_scope_check", sql`${t.scope} IN ('read','write')`),
   ],
+);
+
+/**
+ * The refresh tokens of a grant (sha256), one row per token issued. A token works while it is unused, and
+ * for a short grace after its first use (a lost answer, two refreshes at once); used later it counts as
+ * stolen and ends the grant. Used rows are kept so that a late reuse is recognised.
+ */
+export const oauthRefreshTokens = sqliteTable(
+  "oauth_refresh_tokens",
+  {
+    hash: text("hash").primaryKey(),
+    grantId: integer("grant_id")
+      .notNull()
+      .references(() => oauthGrants.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull(),
+    usedAt: text("used_at"),
+  },
+  (t) => [index("oauth_refresh_tokens_grant_idx").on(t.grantId)],
 );
 
 /**

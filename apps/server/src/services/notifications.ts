@@ -8,9 +8,9 @@ import {
   type NotificationQuery,
   type Todo,
 } from "@organizer/shared";
-import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { accounts, spaceMembers, spaces } from "../db/auth-schema.ts";
-import { notifications, todos } from "../db/schema.ts";
+import { feedbackReports, notifications, todos } from "../db/schema.ts";
 import type { Ctx, Scoped, Tx } from "./context.ts";
 import { chunks } from "./sql.ts";
 import { plainText } from "./text.ts";
@@ -21,8 +21,10 @@ import { plainText } from "./text.ts";
  *
  * Who gets one: in a shared project the assignee (assigned, comments, action needed) and members named
  * with @username in a comment; an unassigned shared todo marked action needed notifies every member; an
- * own todo notifies its owner. Nobody is notified of what they did themselves in the browser, but what
- * their API tokens do is (a scheduled assistant run commenting or asking for action is the point).
+ * own todo notifies its owner. A bug report or feature request marked done notifies the user who sent it
+ * (S5#21, from feedback_reports), also when they cannot open the todo. Nobody is notified of what they did
+ * themselves in the browser, but what their API tokens do is (a scheduled assistant run commenting or
+ * asking for action is the point).
  */
 
 /** Kept in step with services/spaces.ts (FEEDBACK_KEY); not imported to keep the import graph flat. */
@@ -113,19 +115,41 @@ function watchers(sc: Scoped, assigneeId: number | null, everyoneWhenUnassigned:
   return everyoneWhenUnassigned ? members.map((m) => m.id) : [];
 }
 
+/** The account that sent a report (S5#21) as this todo, if it did and is still active. */
+function reporterOf(sc: Scoped, todoId: number): number | null {
+  const row = sc.db
+    .select({ id: feedbackReports.reporterId })
+    .from(feedbackReports)
+    .innerJoin(accounts, eq(accounts.id, feedbackReports.reporterId))
+    .where(
+      and(
+        eq(feedbackReports.accountId, sc.accountId),
+        eq(feedbackReports.todoId, todoId),
+        eq(accounts.status, "active"),
+      ),
+    )
+    .get();
+  return row?.id ?? null;
+}
+
 /**
- * Notifications for a todo change: the new assignee, and who hears about a todo when it is marked action
- * needed (or its reason changes). `before` is null for a new todo.
+ * Notifications for a todo change: the new assignee, who hears about a todo when it is marked action
+ * needed (or its reason changes), and the sender of a report when it is marked done. `before` is null for
+ * a new todo.
  */
 export function notifyTodoChange(
   sc: Scoped,
   acting: Acting,
   actor: string,
   at: string,
-  before: Pick<Todo, "assignee" | "actionNeeded"> | null,
+  before: Pick<Todo, "assignee" | "actionNeeded" | "status"> | null,
   after: Todo,
 ): void {
   const list: NewNotification[] = [];
+  if (before !== null && before.status !== "done" && after.status === "done") {
+    const reporter = reporterOf(sc, after.id);
+    if (reporter !== null) list.push({ recipientId: reporter, kind: "report_done" });
+  }
   const reason = after.actionNeeded?.reason;
   if (reason !== undefined && reason !== (before?.actionNeeded?.reason ?? null))
     for (const id of watchers(sc, after.assignee?.accountId ?? null, true))
@@ -195,10 +219,17 @@ export function listNotifications(
 ): NotificationList {
   const user = userOf(ctx.db, userId);
   const allowed = [...reachable(ctx.db, user)];
-  // Left a shared project: what was said there is no longer the user's to read.
+  // Left a shared project: what was said there is no longer the user's to read. A done report is about
+  // what the user sent themselves; it carries its own text and never opens the todo, so it stays.
   ctx.db
     .delete(notifications)
-    .where(and(eq(notifications.recipientId, userId), notInArray(notifications.todoAccountId, allowed)))
+    .where(
+      and(
+        eq(notifications.recipientId, userId),
+        notInArray(notifications.todoAccountId, allowed),
+        ne(notifications.kind, "report_done"),
+      ),
+    )
     .run();
   const mine = eq(notifications.recipientId, userId);
   const rows = ctx.db
@@ -207,6 +238,7 @@ export function listNotifications(
       title: todos.title,
       status: todos.status,
       spaceName: accounts.displayName,
+      report: feedbackReports,
     })
     .from(notifications)
     .innerJoin(
@@ -214,6 +246,13 @@ export function listNotifications(
       and(eq(todos.accountId, notifications.todoAccountId), eq(todos.id, notifications.todoId)),
     )
     .innerJoin(accounts, eq(accounts.id, notifications.todoAccountId))
+    .leftJoin(
+      feedbackReports,
+      and(
+        eq(feedbackReports.accountId, notifications.todoAccountId),
+        eq(feedbackReports.todoId, notifications.todoId),
+      ),
+    )
     .where(query.unread === true ? and(mine, isNull(notifications.readAt)) : mine)
     .orderBy(desc(notifications.id))
     .limit(query.limit)
@@ -221,9 +260,9 @@ export function listNotifications(
   const { n: unreadCount } = ctx.db.get<{ n: number }>(
     sql`SELECT count(*) AS n FROM ${notifications} WHERE ${notifications.recipientId} = ${userId} AND ${notifications.readAt} IS NULL`,
   );
-  const items: Notification[] = rows.map(({ n, title, status, spaceName }) => {
+  const items: Notification[] = rows.map(({ n, title, status, spaceName, report }) => {
     const shared = n.todoAccountId !== userId;
-    return {
+    const item: Notification = {
       id: n.id,
       kind: n.kind,
       actor: n.actor,
@@ -233,6 +272,16 @@ export function listNotifications(
       createdAt: n.createdAt,
       readAt: n.readAt,
     };
+    // What the user sent, as they wrote it (S5#21).
+    if (n.kind === "report_done" && report)
+      item.report = {
+        kind: report.kind,
+        title: report.title,
+        description: report.description,
+        page: report.page,
+        sentAt: report.createdAt,
+      };
+    return item;
   });
   return { items, unreadCount };
 }

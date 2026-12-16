@@ -556,6 +556,60 @@ drawings are image attachments like any other there.
 phone), drawing straight from the Write view of a field (edit works from the rendered text), a cleanup
 of drawings no text links any more (with the file manager).
 
+## 2026-11-29 MCP OAuth: day-long access tokens, refresh with reuse detection (security review L9, #45)
+
+The security review of 2026-11-28 (L9) found 30-day access tokens for OAuth-connected MCP clients. They
+now last **1 day** (`ACCESS_TTL_MS`). A day, not an hour: a stolen access token is good for at most a day,
+while a scheduled agent that runs a few times a day refreshes about once per day, so a refresh problem
+shows up within a day instead of hiding behind 30 days, without refreshing on nearly every run. It can go
+shorter later without touching clients. The grant still ends after **90 days without a refresh** (sliding,
+as before): the clients refresh on their own, so a shorter idle limit would only mean reconnecting a
+connector you use every few months.
+
+**Refresh tokens rotate on every use, and a reuse ends the grant.** Each issued refresh token is a row in
+`oauth_refresh_tokens` (sha256 only), replacing the single `oauth_grants.refresh_hash`. A token works
+while unused, and for **60 seconds after its first use**: a client whose answer got lost retries with the
+same token, and two requests that refresh at the same moment (several agent workers sharing one
+connector) both get an answer, each with its own next refresh token, all valid. The grace runs from the
+first use and does not restart. A used token that comes back after the grace was copied: the whole grant
+ends (`revoked_at`) and its access token is revoked with it, so the thief and the app both have to
+connect again (OAuth 2.1 4.3.1, RFC 9700 4.14.2). Unknown tokens are refused without ending anything.
+Used rows are kept to recognise a late reuse and deleted 90 days after use. The browser sessions keep
+their own two-slot scheme (`prev_refresh_hash`); the OAuth one needed more than one live token, because
+in the two-slot scheme a second refresh within the grace throws away the first answer's refresh token,
+and a client that stored that one would be cut off.
+
+**What ends a grant:** revoking its token under Settings, API tokens (as before); the revocation endpoint
+with its access token or any of its refresh tokens; connecting the same client again; 90 days without a
+refresh; a reuse after the grace; and a refresh while the account is disabled (the grant ends then, so
+enabling the account again needs a new connect, like browser sessions, which disabling signs out). While
+the account is disabled its access token already stops working (the API checks the account on every
+call).
+
+**The tokens page shows the connection, not the access token.** An idle connector's day-long access
+token expires between uses, which would have moved it under "Revoked and expired" with no way to
+disconnect it. `GET /tokens` now reports a connected app's token with the grant's end as `expiresAt`, and
+name checks count it as taken, so a new token cannot reuse a connected app's name.
+
+**Already-issued tokens keep their remaining life.** The migration moves each live grant's refresh token
+into the new table, unused, and leaves the access tokens alone: a 30-day token issued before this
+release expires on its own date, or when the client refreshes, after which it gets 1-day tokens. Cutting
+them short would have forced the claude.ai connector, the scheduled agent among them, through a
+re-authorisation for no gain over waiting at most 30 days.
+
+**The consent page says when the app registered** ("It registered here just now"), the second half of
+the review's suggestion: a client registered long ago that you did not just add, or one you did not
+expect at all, stands out. Dynamic registration stays open (MCP clients need it).
+
+## 2026-11-29 Dependency audit in CI (#45)
+
+The `check` job runs `pnpm audit --prod --audit-level high` right after the install, the level goh-web
+uses: a high or critical advisory in a production dependency turns CI red even when no code changed, and
+the `image` job needs `check`, so nothing is published past it. Dev-only packages don't reach the image and
+don't fail the build; moderate and low advisories are left to the next bump. A fix is a non-major bump or
+an override in `pnpm-workspace.yaml` with a comment (as for esbuild). `minimumReleaseAge: 4320` was already
+set here, so nothing changes there.
+
 ## 2026-11-30 "Assigned to you" rows get their number and the selection box back (S5#22)
 
 omerovie reported that todos of a shared project on Next up show an empty start of the row (no box, no
@@ -573,6 +627,83 @@ project, so those stay in its own tab. Selection is the section's own (Esc clear
 **The done button sits beside the text block, not inside the title line.** It ended the title line, so a
 row with a second line (reasons such as "overdue") had it about 9 px above the row's middle. The title line
 and the reasons now share a column, and the button is centred next to it; one-line rows look the same.
+
+## 2026-11-30 Telling the sender when their report is done (S5#21)
+
+Eldar asked that a user who sent a bug report or feature request hears when it is set to done, with the
+title and description they sent readable again.
+
+**The link is a table, not the footer.** `feedback_reports` (migration 0021) holds, per todo the report
+form made in the Sloppanizer project, the sender's account and what they sent (kind, title, description,
+page, time). The "Sent by … (@username)" line stays in the description for the admins, but nothing reads
+it back. The row belongs to the Sloppanizer project's account (`account_id`, cascades with the todo) and
+points at the sender with `reporter_id` (cascades with their account). Reports sent before the migration
+are linked once, by the migration, through the requester person the form set (a person that is a user),
+and only where the form's "(@username)" line names that same user; their text is what stands above the
+form's `---` line, the page is not recovered.
+
+**Their words, not the current todo.** Admins rename and rewrite reports while working on them. The
+notification shows what the user sent, so they recognise it, kept as plain text (shown with its line
+breaks, never rendered as Markdown).
+
+**A notification kind of its own, readable without the project.** `report_done` is made when the todo
+goes from any other status to done, by any path that changes a todo (the todo page, a bulk change, MCP
+`mark_done`), and again if it is reopened and done again. Senders are usually not members of the
+Sloppanizer project, so the listing keeps these notifications (it drops others of projects you cannot
+open) and carries the report itself (`report` on the notification). In the bell it opens a dialog with
+the report, not the todo. As for every notification, a sender's own browser change is not notified, and
+a disabled sender gets nothing. A report moved into another project is closed as part of the move, which
+is not "done" for the sender and notifies nobody.
+
+**Only the in-app bell.** Sloppanizer has no e-mail or push channel; adding one would mean a provider,
+so it is left out.
+
+**Release:** the server must be newer than the web app that shows it (a new notification kind and field):
+a minor release (1.5.0; 1.4.0 went out first, with the closed status). Until the web app is reloaded after the server update, an old tab may fail to
+read the notification list; the "reload" banner covers it.
+
+## 2026-11-30 Intake keys: reports from other websites into a project (#60)
+
+Eldar wants every site of his (GoH, couchcast, racing, …) to have a "report a bug / request a feature" form
+whose reports land in a Sloppanizer project per site, as the in-app form does for Sloppanizer.
+
+**A key of its own kind, not an API token.** API tokens open the whole account (read, or read and write)
+and pass the general auth hook. An intake key (`spi_…`, own table `intake_keys`, migration 0022) is checked
+only by `POST /api/v1/intake` and can do one thing: add a todo to the project it was made for. It cannot
+read, cannot pick another project, labels, people or dates, and is never accepted as a bearer token
+anywhere else. Only its sha256 is stored; the raw key is shown once, like tokens. Managing keys is a
+browser-session route (tokens get 403), like token management.
+
+**Made for the browser, so public by design.** Most of the sites are static or have no backend of their
+own, so the form posts straight from the visitor's browser and the key is in the page. Everything is built
+on the key being known to anyone:
+- an allowlist of sites per key, checked against the browser's `Origin` (a key with no sites works from
+  servers only; `Origin: null` from sandboxed pages counts as a browser and is refused). It keeps other
+  websites from using the key in their visitors' browsers; a script can fake `Origin`, so it is not the
+  defence against spam;
+- limits that are: 10 reports per 10 minutes per IP and the key's own hourly limit (default 30, at most
+  500), in memory like the other limiters (one container), 32 KB bodies, field lengths, unknown fields
+  refused;
+- a hidden honeypot field; a filled-in one is answered "received" and dropped, so bots learn nothing;
+- revocation at once, and the key dies with its project.
+The preflight is answered for any origin (the actual report is refused when the site is not listed); no
+credentials are ever allowed. `POST /intake` is handled before the general "requests from other sites"
+check in `http/security.ts`, which stays as it was for every other route, MCP and OAuth included.
+
+**Untrusted text stays text.** The todo's description starts with one line from the key's own settings
+(key name, `source::<site>`, the origin), then everything the visitor sent (page, name, contact,
+description) inside one fenced plain-text block whose fence is longer than any backtick run in the text,
+so links, images (no tracking pixels on opening the todo) and Markdown do nothing and the text cannot
+break out. The title is folded to one line. Labels are `type::bug`/`type::feature` and `source::<site>`,
+created in the account when missing; the source comes from the key, never from the request.
+
+**No `agent` label, on purpose.** Incoming reports are written by strangers; the scheduled agent works on
+todos labelled `agent`. A report must never start autonomous work by itself, so the endpoint never sets it
+(not even if the account has the label or the visitor asks), and Eldar adds it by hand after reading.
+
+**Own projects only for now.** Keys are made for the account's own projects. Reports into a shared project,
+a notification when a report arrives, and an edit form for a key's sites and limit (today: revoke and make
+a new one) are follow-ups.
 
 ## 2026-12-01 A "Closed" status without a board column
 
@@ -601,3 +732,105 @@ no-op and `DROP TABLE todos` would cascade into twelve child tables. 0008 copied
 the table's definition in `sqlite_master` (so later columns are carried along), checked with
 `foreign_key_check`, once, on the first start whose CHECK lacks `closed`. A fresh database goes the same
 way right after its baseline.
+
+## 2026-12-16 Linked GitHub and GitLab issues show their state (S5#20)
+
+**Read the state live, store nothing.** The ask: see at a glance that the linked issue is done while the todo is
+still in progress. The links are already web links on the todo, so no new field or migration: the server parses
+each link and, for the ones that are a GitHub issue or pull request or a GitLab issue or merge request, asks the
+service's API. Nothing is stored, so there is nothing to sync or go stale; a 5-minute in-memory cache (1 minute
+after an error, at most 2000 entries) keeps a busy page under GitHub's 60 unauthenticated requests an hour.
+
+**The server asks, not the browser.** GitHub's API answers browsers too, but tokens for private repositories
+must not reach the web app, and one cache serves everyone.
+
+**No open fetcher.** Only `github.com` and `gitlab.com` plus hosts the operator lists in
+`SLOPPANIZER_GITLAB_HOSTS` are recognised. Owner, project and number are checked against a strict pattern and
+encoded, the request goes to that service's API host with redirects refused and a 5-second timeout, and each
+token is sent to its own host only. The route takes a todo id, not a URL, so it only looks up links of a todo the
+caller can see.
+
+**States:** open, closed, merged (GitHub pull requests with `merged_at`, GitLab merge requests), and unknown with
+a reason: `not_found` (missing, or private without a token) or `unavailable` (no answer, rate limit). Not done:
+closing the todo automatically when the issue closes (the todo may have steps left, which is the point of the
+ask), webhooks, and the state in MCP's `get_todo`.
+
+## 2026-12-01 Migrations renumbered when 1.4.0 was merged back into dev
+
+1.4.0 went out from `main` with migration 0019_todo_closed while `dev` already had its own 0019-0021 (oauth
+refresh tokens, feedback reports, intake keys), all created earlier. drizzle 0.45 runs only migrations whose
+journal `when` is newer than the newest `created_at` in `__drizzle_migrations`, so prod, once on 1.4.0,
+would have skipped all three. In the merge, 0019_todo_closed keeps its number and time, and dev's three
+became 0020_oauth_refresh_tokens, 0021_feedback_reports and 0022_intake_keys with `when` set after it
+(1796133142760, ...143760, ...144760). Their SQL is unchanged; their snapshots gained the closed CHECK.
+
+A database that already ran dev's old numbering (staging, local dev databases) would run them again and
+fail. Before it starts on this version, move its rows to the new times (0019_todo_closed is then skipped
+there, which is fine: it is a no-op, and the rebuild runs on start regardless):
+
+```sql
+UPDATE __drizzle_migrations SET created_at = 1796133142760 WHERE created_at = 1795958192602;
+UPDATE __drizzle_migrations SET created_at = 1796133143760 WHERE created_at = 1796034913514;
+UPDATE __drizzle_migrations SET created_at = 1796133144760 WHERE created_at = 1796036484435;
+```
+
+To avoid this next time: a release from `main` that adds a migration while `dev` has unreleased ones
+should be merged back into `dev` at once, and the migration numbering fixed in that merge.
+
+## 2026-12-03 Delete a project from Edit project (S5#24)
+
+A user (on 1.4.0) could not find how to delete a project and asked for it in the "Edit project" popup. 1.4.0
+had no way at all in the app: the API had `DELETE /projects/{id}`, the web app only New and Edit project.
+S5#23 (#56, open, not on `dev`) adds a delete on a separate `/projects/<slug>/settings` page.
+
+**In the dialog people already open.** Edit project gets a danger zone under Save ("Delete this project",
+one line on what happens, "Delete project…"). It turns the same dialog into the confirmation instead of
+stacking a second dialog: on phones dialogs are bottom sheets, and two sheets on top of each other read
+badly. Back returns to the edit form with what was typed (the form is hidden, not unmounted). The sidebar's
+⋯ menu also gets "Delete project", which opens the dialog straight at the confirmation (Keep it closes it).
+
+**Same rule and semantics as S5#23.** Type the project's name to enable the button (trimmed, case as
+shown); the server's delete is unchanged: todos to the Inbox with a `project_changed` line each, notes to
+no project, the project's intake keys deleted by their foreign key. The list of consequences counts open
+todos and active intake keys (keys only in the browser session, where they can be read). Deleting from the
+project's own page navigates to the Inbox, where its todos went; elsewhere the page stays.
+
+**One component for both places.** The confirmation (`DeleteProjectForm`, `deleteConsequences`) and
+`useDeleteProject` live in `features/projects/DeleteProject.tsx` and `lib/queries.ts`, written to match
+#56's so that, once #56 is rebased, its settings page imports them instead of keeping its own copy.
+
+**Own projects only.** In a shared project's tab neither the danger zone nor the menu item shows: a shared
+project is deleted by its owners under Share and settings, which stays the one place for that rule.
+## 2026-11-30 One page for projects, intake keys per project (S5#23)
+
+Eldar asked for a page to create, update and delete projects, with the intake keys of #60 configurable
+there per project.
+
+**Extend, not a second set of forms.** The API already had create, update (name, slug, description, color,
+archive) and delete; the app only had New project and Edit project (name, description, color). The new
+`/projects` page lists them and links each to `/projects/<slug>/settings`, which holds everything about one
+project. The sidebar's "Projects" heading opens the page, and the existing dialogs stay for quick edits.
+`/projects/<slug>/settings` cannot clash with a project page, and `/projects` itself is no slug.
+
+**Delete keeps the server's semantics.** `DELETE /projects/{id}` already moved the todos to the Inbox (with a
+line in each history) and the notes to no project, and #60's foreign key deletes the project's intake keys.
+That is the safe behaviour (nothing is lost but the project and its keys), so no new rule: the dialog says
+exactly that, with the open count and the number of active keys, offers archive instead, and asks to type the
+project's name before the button works.
+
+**Intake keys: the same component, filtered.** The keys list, form and revoke of Settings, Intake keys are
+one component; on a project's page it shows that project's keys and makes new ones for it. Settings, Intake
+keys stays as the overview of every key. #60 listed "an edit form for a key's sites and limit" as a
+follow-up; it lands here as `PATCH /intake-keys/{id}` (name, sites, limit). The project and the site name
+(`source::<site>`) are not editable: they are what earlier reports are filed under, so a different one is a
+new key. A revoked key is a record and stays as it was (409). Changing the limit starts a fresh hourly count
+for that key (the limiter is keyed by key and limit), which only its owner can do.
+
+**Shared projects: listed, not re-implemented.** A shared project is a space with one project whose name and
+color follow the space, and only its owners may change or delete it. The page lists them with your role and
+opens the existing Share and settings dialog (rename, recolor, members, delete, leave), so the owner-only
+rules stay in one place. Inside a shared project's tab, `/projects` says where to change it. Intake keys stay
+on your own projects, as #60 decided; reports into a shared project remain a follow-up.
+
+**No migration.** Everything uses the tables of #54 and #55.
+

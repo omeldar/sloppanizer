@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "../../components/ui.tsx";
 import { readAccounts } from "../../lib/accounts.ts";
 import { apiUrl } from "../../lib/config.ts";
+import { relativeTime } from "../../lib/format.ts";
 import { refreshAccount } from "../../lib/session.ts";
 import styles from "./Auth.module.css";
 import type { Go } from "./LoginPage.tsx";
@@ -9,6 +10,8 @@ import { Alert, AuthShell } from "./parts.tsx";
 
 interface Described {
   clientName: string;
+  /** When the app registered itself here (dynamic registration). */
+  clientRegisteredAt?: string;
   redirectHost: string;
   scope: "read" | "write";
   denyUrl: string;
@@ -161,6 +164,7 @@ export function ConsentPage({ search, go }: { search: URLSearchParams; go: Go })
         <>
           <strong>{request.clientName}</strong> wants to use your Sloppanizer todos, notes and people. You go
           back to <span className={styles.mono}>{request.redirectHost}</span> afterwards.
+          {request.clientRegisteredAt && <> It registered here {relativeTime(request.clientRegisteredAt)}.</>}
         </>
       }
     >

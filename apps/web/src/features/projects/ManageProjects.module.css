@@ -1,0 +1,252 @@
+/* Projects and project settings (S5#23): strip bays like the token page, sections like Settings. */
+.page {
+  max-width: 1080px;
+}
+
+.intro,
+.text {
+  max-width: 72ch;
+  margin-bottom: 14px;
+  color: var(--text-2);
+}
+
+.bay {
+  --cols: minmax(0, 1.4fr) minmax(0, 1.2fr) 56px 88px 168px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.sharedBay {
+  --cols: minmax(0, 1.6fr) 96px 64px 56px 168px;
+}
+
+.header,
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: 10px;
+}
+
+.header {
+  height: 26px;
+  padding-left: 15px;
+  background: var(--sunken);
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.row {
+  min-height: var(--row-h);
+  padding-left: 15px;
+  background: var(--strip);
+}
+
+.row:hover {
+  background: var(--strip-hover);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.nameText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+a.nameText:hover {
+  text-decoration: underline;
+}
+
+.swatch {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--swatch);
+}
+
+.mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+}
+
+.cell {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-right: 6px;
+}
+
+/* A router link that looks like a small secondary button. */
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.linkButton:hover {
+  background: var(--raised-2);
+  border-color: var(--text-3);
+}
+
+.linkButton:focus-visible,
+.summary:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.archived {
+  margin-top: 18px;
+}
+
+.archived .row {
+  color: var(--text-2);
+}
+
+.summary {
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.shared {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.sectionTitle {
+  margin-bottom: 6px;
+  font-size: var(--fs-h2);
+  font-weight: 600;
+}
+
+.sectionHead .sectionTitle {
+  margin-bottom: 0;
+}
+
+/* Project settings */
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.description {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--sunken);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-text);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.description:focus-visible {
+  outline: 2px solid var(--amber-line);
+  outline-offset: -1px;
+}
+
+.consequences {
+  max-width: 72ch;
+  margin: 0 0 14px;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+.consequences li + li {
+  margin-top: 2px;
+}
+
+.danger .sectionTitle {
+  color: var(--red);
+}
+
+.error {
+  color: var(--red);
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 900px) {
+  /* Name, open count and the buttons; the address and keys are on the settings page. */
+  .bay,
+  .sharedBay {
+    --cols: minmax(0, 1fr) 40px 150px;
+  }
+  .bay > li > :nth-child(2),
+  .bay > li > :nth-child(4) {
+    display: none;
+  }
+  .sharedBay > li > :nth-child(2),
+  .sharedBay > li > :nth-child(3) {
+    display: none;
+  }
+  .sharedBay > li > :nth-child(4) {
+    display: block;
+  }
+}

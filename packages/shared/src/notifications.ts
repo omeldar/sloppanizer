@@ -1,14 +1,22 @@
 import { z } from "zod";
 import { Id, QueryBoolean, Timestamp, TodoStatus } from "./primitives.ts";
+import { FeedbackKind } from "./spaces.ts";
 
 /**
  * In-app notifications (S5#6): what happened to the user in a todo while they were elsewhere. Made by the
  * server when someone assigns them a shared todo, mentions them (@username) in a comment, comments on a
- * shared todo assigned to them, or marks a todo of theirs "action needed". Nobody is notified of what they
- * did themselves in the browser; what their API tokens (MCP clients, scheduled runs) do is notified.
+ * shared todo assigned to them, or marks a todo of theirs "action needed", and when a bug report or feature
+ * request they sent is marked done (S5#21). Nobody is notified of what they did themselves in the browser;
+ * what their API tokens (MCP clients, scheduled runs) do is notified.
  */
 
-export const NOTIFICATION_KINDS = ["assigned", "mentioned", "commented", "action_needed"] as const;
+export const NOTIFICATION_KINDS = [
+  "assigned",
+  "mentioned",
+  "commented",
+  "action_needed",
+  "report_done",
+] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
@@ -28,6 +36,20 @@ export const Notification = z.strictObject({
   }),
   /** The shared project the todo is in, or null for an own todo. */
   space: z.strictObject({ id: Id, name: z.string() }).nullable(),
+  /**
+   * report_done only: the bug report or feature request as the user sent it (they usually cannot open the
+   * todo, which lives in the Sloppanizer project of the admins). Plain text, shown as written.
+   */
+  report: z
+    .strictObject({
+      kind: FeedbackKind,
+      title: z.string(),
+      description: z.string(),
+      /** The page it was sent from, or null. */
+      page: z.string().nullable(),
+      sentAt: Timestamp,
+    })
+    .optional(),
   createdAt: Timestamp,
   readAt: Timestamp.nullable(),
 });

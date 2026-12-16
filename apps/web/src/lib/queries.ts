@@ -45,6 +45,7 @@ import {
   TimeBlock,
   type UpdateTimeBlock,
   type UrlInput,
+  IssueState,
 } from "@organizer/shared";
 import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -437,6 +438,27 @@ export function useUpdateProject() {
   });
 }
 
+/**
+ * Deletes a project (S5#23, S5#24): its todos move to the Inbox and its notes to no project (the server does
+ * that), and its intake keys go with it.
+ */
+export function useDeleteProject() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiVoid(`/projects/${id}`, { method: "DELETE" }),
+    // Not awaited: the dialog or page that deleted it moves on at once instead of waiting for every list.
+    onSuccess: () => {
+      void Promise.all([
+        invalidateTodoViews(client),
+        client.invalidateQueries({ queryKey: ["blocks"] }),
+        client.invalidateQueries({ queryKey: ["notes"] }),
+        client.invalidateQueries({ queryKey: ["intakeKeys"] }),
+        client.invalidateQueries({ queryKey: ["own-projects"] }),
+      ]);
+    },
+  });
+}
+
 /** Label changes show on every todo, so todo views refresh too. */
 function useLabelMutation<TInput>(fn: (input: TInput) => Promise<unknown>) {
   const client = useQueryClient();
@@ -647,6 +669,19 @@ export const useUpdateUrl = (todoId: number) =>
 
 export const useRemoveUrl = (todoId: number) =>
   useTodoMutation((id: number) => api(Todo, `/todos/${todoId}/urls/${id}`, { method: "DELETE" }));
+
+/**
+ * The state of the GitHub and GitLab issues, pull and merge requests among a todo's links (S5#20).
+ * `linkKey` changes with the links, so adding one looks it up; the server keeps answers for minutes.
+ */
+export const useIssueStates = (todoId: number, linkKey: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["issues", todoId, linkKey] as const,
+    queryFn: () => api(z.array(IssueState), `/todos/${todoId}/issues`),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
 
 // ---------- planner ----------
 

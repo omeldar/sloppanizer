@@ -198,3 +198,104 @@ describe("notifications in shared projects", () => {
     expect((await inbox(bo)).items).toEqual([]);
   });
 });
+
+describe("report done (S5#21)", () => {
+  it("tells the sender, with what they sent, when their report is marked done", async () => {
+    const t = await makeApp();
+    const admin = await t.asAccount({ username: "root", role: "admin" });
+    const sent = json<{ id: number }>(
+      await t.call("POST", "/api/v1/feedback", {
+        kind: "bug",
+        title: "Board drops cards",
+        description: "Dragging to Done loses it.\nEvery time.",
+        page: "/board",
+      }),
+    );
+    const [space] = json<Space[]>(await admin.call("GET", "/api/v1/spaces"));
+    const headers = { [H]: String(space?.id) };
+    // The admins reword it and work on it; nothing for the sender yet.
+    await admin.call(
+      "PATCH",
+      `/api/v1/todos/${sent.id}`,
+      { title: "Board: drag to Done", status: "in_progress" },
+      headers,
+    );
+    expect((await inbox(t)).items).toEqual([]);
+
+    expect(
+      (await admin.call("PATCH", `/api/v1/todos/${sent.id}`, { status: "done" }, headers)).statusCode,
+    ).toBe(200);
+    const list = await inbox(t);
+    expect(list.unreadCount).toBe(1);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({
+      kind: "report_done",
+      actor: "root",
+      todo: { id: sent.id, status: "done", ref: `S${space?.id}#${sent.id}` },
+      // As the sender wrote it, not as the admins renamed it.
+      report: {
+        kind: "bug",
+        title: "Board drops cards",
+        description: "Dragging to Done loses it.\nEvery time.",
+        page: "/board",
+      },
+    });
+    // The sender is not a member of the Sloppanizer project, and the notification still stays (a second
+    // read used to drop notifications of projects the user cannot open).
+    expect((await inbox(t)).items).toHaveLength(1);
+    // The admins are not told about their own change.
+    expect((await inbox(admin)).items.filter((n) => n.kind === "report_done")).toEqual([]);
+
+    // Reopened, then done again (in bulk): told again.
+    await admin.call("PATCH", `/api/v1/todos/${sent.id}`, { status: "open" }, headers);
+    expect((await inbox(t)).items).toHaveLength(1);
+    const bulk = await admin.call(
+      "POST",
+      "/api/v1/todos/bulk",
+      { ids: [sent.id], patch: { status: "done" } },
+      headers,
+    );
+    expect(bulk.statusCode).toBe(200);
+    expect((await inbox(t)).items.map((n) => n.kind)).toEqual(["report_done", "report_done"]);
+  });
+
+  it("is not sent for todos nobody reported, nor for what the sender marks done themselves", async () => {
+    const t = await makeApp();
+    const admin = await t.asAccount({ username: "root", role: "admin" });
+    const own = await admin.create<{ id: number }>("/api/v1/feedback", {
+      kind: "feature",
+      title: "Dark planner",
+    });
+    const [space] = json<Space[]>(await admin.call("GET", "/api/v1/spaces"));
+    const headers = { [H]: String(space?.id) };
+    const plain = json<Todo>(await admin.call("POST", "/api/v1/todos", { title: "Release notes" }, headers));
+    await admin.call(
+      "POST",
+      "/api/v1/todos/bulk",
+      { ids: [own.id, plain.id], patch: { status: "done" } },
+      headers,
+    );
+    expect((await inbox(admin)).items).toEqual([]);
+    expect((await inbox(t)).items).toEqual([]);
+  });
+
+  it("goes when the report's todo is deleted", async () => {
+    const t = await makeApp();
+    const admin = await t.asAccount({ username: "root", role: "admin" });
+    const sent = json<{ id: number }>(
+      await t.call("POST", "/api/v1/feedback", { kind: "feature", title: "Export to CSV" }),
+    );
+    const [space] = json<Space[]>(await admin.call("GET", "/api/v1/spaces"));
+    const headers = { [H]: String(space?.id) };
+    await admin.call("PATCH", `/api/v1/todos/${sent.id}`, { status: "done" }, headers);
+    const [note] = (await inbox(t)).items;
+    expect(note?.report).toMatchObject({
+      kind: "feature",
+      title: "Export to CSV",
+      description: "",
+      page: null,
+    });
+    expect((await admin.call("DELETE", `/api/v1/todos/${sent.id}`, undefined, headers)).statusCode).toBe(204);
+    expect((await inbox(t)).items).toEqual([]);
+  });
+});

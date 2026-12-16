@@ -23,6 +23,15 @@ they sat untouched, and tells you why each one is where it is.
   status, Closed, is for todos that will not be done (decided against, overtaken): it leaves the lists
   like Done, and shows in the Done column marked "closed".
 - Projects open as a list or a board, as you choose in Settings (saved to your account).
+- Edit project (on the project's page, or the sidebar's ⋯ menu) changes a project's name, description and
+  color, and ends with "Delete project…": it names what happens (todos to the Inbox, notes without a
+  project, its intake keys deleted) and asks to type the project's name first. The sidebar menu has Delete
+  project too.
+- Projects page (click "Projects" in the sidebar, or `/projects`): every project with its address, open todos
+  and intake keys; make, archive and restore them, and your shared projects with your role and Share and
+  settings. Each project has a settings page (its row's Settings, its page's Settings, or the sidebar menu):
+  name, address, description and color, its intake keys, archive, and delete (after typing its name; its todos
+  move to the Inbox, its notes stay without a project, its intake keys go).
 - Statistics: worked time (planned time that has already happened) per project, requester and week,
   meetings (also per person in them), created vs done, when you work, done per day and how long todos took, as charts and tables.
 - Recurring: a view of every repeating todo with its next date and history. Time planned for a todo that
@@ -32,7 +41,9 @@ they sat untouched, and tells you why each one is where it is.
   A free slot can also become a one-time meeting (Plan time, Meeting): a name and the people in it.
 - Notifications (the bell): assigned to a shared todo, @mentioned in a comment, comments on your todos,
   and todos marked "action needed" (a marker with a reason, set by an assistant's run or anyone, shown
-  until removed; filter lists by it, Next up shows them first).
+  until removed; filter lists by it, Next up shows them first). When a bug report or feature request you
+  sent (Feedback, or "report a bug / request a feature" in the status bar) is marked done, the bell tells
+  you and shows what you sent, as you wrote it.
 - Meetings: repeating or once, with the people in them (from People; a new name is added there). Their
   time counts in Statistics, also per person ("In meetings with whom").
   Settings, Calendar feed gives a secret link to subscribe to in Google Calendar, Apple Calendar or Outlook.
@@ -148,6 +159,11 @@ Settings (environment of the service, all optional): `ORGANIZER_PORT` (4711), `O
   Assignees there: `assignee` (a member's username, `null` clears it) on `POST`/`PATCH /api/v1/todos`, and
   `assignee=me|none|<username>` on `GET /api/v1/todos` and `GET /api/v1/next`.
 - Feedback: `POST /api/v1/feedback` (`{ kind: "bug" | "feature", title, description? }`).
+- Reports from other websites: `POST /api/v1/intake` with an intake key in the body (no other auth), and
+  `GET`/`POST /api/v1/intake-keys`, `PATCH`/`DELETE /api/v1/intake-keys/{id}` to manage the keys (browser
+  session only; Settings, **Intake keys**, or a project's settings page). `PATCH` changes an active key's
+  `name`, `allowedOrigins` and `limitPerHour`; its project and site name stay. A key adds a report as a todo to one project and can do nothing else.
+  Limits, the form to copy and why reports never get the `agent` label: [docs/INTAKE.md](docs/INTAKE.md).
 - Users: `GET /api/v1/users?q=` finds users; `{ username }` works wherever a person reference does.
 - Statistics: `GET /api/v1/stats/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` (at most a year).
 - Repeating todos: `GET /api/v1/todos/recurring`; planned time that repeats with one:
@@ -159,6 +175,23 @@ Settings (environment of the service, all optional): `ORGANIZER_PORT` (4711), `O
   `/api/v1/blocks/{id}`. Time for a shared project's todo is planned inside that project (the header above);
   the block is yours (`member`), and an unassigned todo planned there (a block or `plannedOn`) is assigned to
   whoever planned it.
+
+## Linked issues
+
+A web link to a GitHub issue or pull request (`https://github.com/<owner>/<repo>/issues/12`, `/pull/7`) or a
+GitLab issue or merge request (`https://gitlab.com/<group>/<project>/-/issues/3`, `/-/merge_requests/4`) shows
+its state on the todo: Open, Closed, Merged, or Unknown (hover for why). The server asks the service's API
+(`GET /api/v1/todos/{id}/issues`) and keeps each answer for 5 minutes (1 minute after an error).
+
+- Public repositories work without anything set. GitHub allows 60 requests an hour without a token.
+- `SLOPPANIZER_GITHUB_TOKEN`: a read-only token (fine-grained, "Issues" and "Pull requests": read) for private
+  repositories and a higher limit. It is sent to `api.github.com` only.
+- `SLOPPANIZER_GITLAB_TOKEN`: a `read_api` token for gitlab.com.
+- `SLOPPANIZER_GITLAB_HOSTS`: further GitLab hosts, comma-separated, each `host` or `host=token`
+  (`git.example.ch=glpat-…`). Each token goes to its own host only. The server must be able to reach the host.
+
+Only links on these hosts are looked up, and only at the service's own API; a typed link cannot make the server
+call anything else.
 
 ## Sign in with omeldar (auth.omeldar.com)
 
@@ -215,9 +248,12 @@ Clients that sign in with OAuth (claude.ai custom connectors on web, desktop and
 need only the URL: add `https://organizerapi.omeldar.cloud/api/v1/mcp` as a connector and sign in. The client
 registers itself (`/oauth/register`, RFC 7591), the browser shows the consent page of the web app
 (`/oauth/authorize`: pick the account and read or read and change; needs a sign-in within the last 10 minutes),
-and the client gets a refresh token (90 days, rotated on use) and an access token (30 days). The access token is
-an API token named after the client: it shows under Settings, API tokens, and revoking it there disconnects the
-client. Connecting the same client again replaces its old grant. Discovery: `/.well-known/oauth-protected-resource`
+and the client gets an access token (1 day) and a refresh token that rotates on every use. The client renews the
+access token itself; the connection ends when it was not refreshed for 90 days. A used refresh token still works
+for 60 seconds (a lost answer, two refreshes at once); used again after that it counts as copied and the
+connection ends, so the client has to connect again. The access token is an API token named after the client: it
+shows under Settings, API tokens (as active until the connection ends), and revoking it there disconnects the
+client, as does disabling the account. Connecting the same client again replaces its old grant. Discovery: `/.well-known/oauth-protected-resource`
 and `/.well-known/oauth-authorization-server`.
 
 ### Local stdio
@@ -394,6 +430,66 @@ a few minutes"; it goes away by itself. When the server is newer than an open ta
 Bump the minor version when the web app needs something new from the server, the patch version for fixes; if a
 fix release of the web app needs that same fix on the server, set `MIN_SERVER_VERSION` in
 `apps/web/src/lib/serverVersion.ts`.
+
+## Security
+
+The hosted instance: what is reachable, by whom, which secrets exist and how to rotate them, and what is kept
+for how long. A local install (above) listens on `127.0.0.1` only and keeps everything in
+`~/.local/share/organizer/`. The review this follows is `docs/security/REVIEW-2026-11-28.md` in
+omeldar/observatory; open hardening items are in Sloppanizer #45. Reasons are in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
+**Who reaches what.** The web app is static on Vercel (organizer.omeldar.com, no secrets in its build). The API
+runs on the VPS behind Caddy at organizerapi.omeldar.cloud (`deploy/Caddyfile.snippet`); the container has no
+published port, answers only the hosts in `SLOPPANIZER_ALLOWED_HOSTS` (421 otherwise), and CORS answers only
+`SLOPPANIZER_WEB_ORIGINS`. Unsafe requests from another site's `Origin` get 403. Answers carry `nosniff`,
+`no-referrer`, HSTS on https and `no-store`. Rate limits per address and per account are in
+`apps/server/src/http/rate-limit.ts` (in memory; a restart forgets them). Still open: the API trusts
+`X-Forwarded-For` from the whole Docker range `172.16.0.0/12`, not only Caddy (#45, review L3).
+
+| Who | What |
+| --- | --- |
+| Anyone | `GET /api/v1/health` (`ok` and the version); the sign-in, sign-up, setup and reset flows (`/api/v1/auth/*`; with `SLOPPANIZER_AUTH=both` or `oidc` new accounts are made only at auth.omeldar.com, with `oidc` the own login answers 410); OAuth discovery, client registration, `/oauth/token` and `/oauth/revoke` (CORS `*`, no cookies). Sign-in, sign-up, reset and OAuth calls have their own per-address limits. |
+| A secret link | `GET /api/v1/calendar/<token>.ics`: one account's planner. Replacing the link in Settings stops the old one. `GET`/`POST /api/v1/draw-handoff` with a single-use 10-minute token in `X-Draw-Token`: one drawing. |
+| A browser session | Everything of the signed-in account, plus what only a session may do: API tokens, settings, restore, the calendar feed, shared project membership, OAuth consent. Sensitive changes need a sign-in within the last 10 minutes. Sessions last at most 90 days, 30 days idle; the web app keeps the refresh token in `localStorage` and a 15-minute access token in memory. |
+| An API token (`spz_…`) | The REST API and `/api/v1/mcp` for its own account: `read` tokens GET only, `write` tokens everything a session may except the session-only routes (403). Tokens made in Settings do not expire; only their sha256 is stored. |
+| An MCP connector (OAuth) | The same as a token of the scope chosen on the consent page: access tokens 1 day, refresh tokens rotate on use, the connection ends after 90 days without a refresh or when a used refresh token comes back (copied). |
+| A member of a shared project | That project's todos, notes, people and files, with `X-Sloppanizer-Space`; account, tokens, export, restore, AI and admin stay personal. |
+| An admin | `/api/v1/admin/*` (sign-ups, accounts, enable, disable, delete, reset login, admin log, backups: time, size and count only, never a download). A session only; changes need a fresh sign-in; anyone else gets 404. With omeldar sign-in the role follows the one set at auth on every sign-in. |
+
+**Secrets and how to rotate them.** All values live in `/opt/stacks/sloppanizer/.env` on the VPS (names in the
+header of `deploy/compose.yaml`, never in the repo). After an edit run
+`cd /opt/stacks/sloppanizer && docker compose up -d api`.
+
+| Secret | Also held by | Rotate |
+| --- | --- | --- |
+| `SLOPPANIZER_DATA_KEY` | a password manager; auth reads it once for `import-sloppanizer` | There is no rotation path yet. It encrypts authenticator secrets and the Claude API keys people saved; a new value makes those unreadable (each person sets them up again). Changing it needs a re-encryption step that has not been written. |
+| `/data/secret` (or `SLOPPANIZER_SECRET`) | nobody | Signs the 15-minute browser access tokens only. Delete the file (a new one is made at start) or set a new `SLOPPANIZER_SECRET` (`openssl rand -hex 32`), then restart. Open tabs get one 401 and renew with their refresh token; nobody is signed out. |
+| `SLOPPANIZER_AUTH_CLIENT_SECRET` | auth, as `AUTH_CLIENT_SECRET_SLOPPANIZER` | A new secret at auth (`npm run cli new-client-secret`), the same value in both `.env` files, redeploy auth, then restart here. "Sign in with omeldar" fails between the two; open sessions keep working. |
+| `SLOPPANIZER_SETUP_CODE` | whoever sets up the first admin | Only counts until an admin exists; then remove it. |
+| API tokens, MCP connections | the scripts and clients that use them (e.g. `~/.local/share/organizer/mcp-token`, claude.ai connectors) | Settings, API tokens: make a new one, swap it in, revoke the old one. Revoking a connector's token disconnects it; it connects again with a sign-in. Disabling an account stops all its tokens at once. |
+| Sessions, calendar links, draw tokens, reset codes | only their hashes are stored | A person ends their sessions on the Account page; an admin disables the account. A calendar link is replaced in Settings. |
+| Image push | nobody | CI pushes `ghcr.io/omeldar/sloppanizer` with the job's own `GITHUB_TOKEN`; no stored secret. |
+
+**What is stored, and for how long.** One SQLite file and the uploaded files, in the `data` volume (`/data`):
+- every account's todos, projects, notes, comments, people, plans, meetings, attachments and history, until the
+  person (or an admin deleting a disabled account) deletes them;
+- accounts (username, display name, argon2id password hash, encrypted authenticator secret, passkey public
+  keys, hashed recovery codes), sessions with user agent and IP (deleted 30 days after they end), API tokens and
+  OAuth grants as hashes, the encrypted Claude API key if someone saved one;
+- the admin log: the newest 1000 entries.
+- What leaves the VPS: sign-in calls to auth.omeldar.com, and the AI assistant's calls to the Anthropic API with
+  that person's own key, only when they use it.
+- Backups: a whole-instance zip every night at `SLOPPANIZER_BACKUP_AT` (03:30), the newest
+  `SLOPPANIZER_BACKUP_KEEP` (7) kept, plus a copy of the database before each migration (newest 3), all in
+  `/data/backups` on the same volume, unencrypted (the secrets inside stay encrypted with the data key).
+  Hostinger's weekly whole-VM backups are the only copy elsewhere, with the same provider; an off-box copy is
+  still open (#45, review M9).
+
+**Deploys.** A push to `main` builds the image and Watchtower pulls it within about 5 minutes. Watchtower is
+pinned by digest and reaches Docker only through a filtering socket proxy (`deploy/compose.yaml` says what that
+does not stop); the app image is still `:latest` (#45 item 1, review H2; pull-based deployer #46). This repo is
+public: rulesets on `main` (CI required, no force push) are still open (#45, review M11).
 
 ## Troubleshooting
 

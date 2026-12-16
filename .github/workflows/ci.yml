@@ -18,6 +18,8 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies (fails on high or critical)
+        run: pnpm audit --prod --audit-level high
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm run test

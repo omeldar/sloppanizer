@@ -14,7 +14,7 @@ export function tokenRoutes(app: App, deps: Deps): void {
       config,
       schema: { tags, summary: "API tokens (never the raw values)", response: { 200: z.array(ApiToken) } },
     },
-    async (request) => listTokens(deps.db, authOf(request).accountId),
+    async (request) => listTokens(deps.db, deps.clock, authOf(request).accountId),
   );
   app.post(
     `${API_PREFIX}/tokens`,

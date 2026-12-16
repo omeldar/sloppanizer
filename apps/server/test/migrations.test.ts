@@ -2,6 +2,7 @@ import { SCHEMA_BASE } from "@organizer/shared";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -9,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type Db, MIGRATIONS_DIR, openDb, SINGLE_USER_DATA_DIR, schemaVersion } from "../src/db/index.ts";
 import { rebuildTodosForClosed } from "../src/db/rebuild-todos.ts";
 import { ID_TABLES } from "../src/db/schema.ts";
+import { createOAuth } from "../src/services/oauth.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -88,6 +90,7 @@ function userTables(sqlite: Database.Database): string[] {
     "login_throttle",
     "oauth_clients",
     "oauth_grants",
+    "oauth_refresh_tokens",
     "calendar_feeds",
     "ai_settings",
     "spaces",
@@ -110,9 +113,9 @@ function userTables(sqlite: Database.Database): string[] {
 const expectedShape = (table: string) => ({
   accountNotNull: true,
   cascadesFromAccounts: true,
-  // api_tokens: global id (tokens are auth objects), UNIQUE (account_id, id) instead.
+  // api_tokens and intake_keys: global id (keys are auth objects), UNIQUE (account_id, id) instead.
   key:
-    table === "api_tokens"
+    table === "api_tokens" || table === "intake_keys"
       ? ["id"]
       : (ID_TABLES as readonly string[]).includes(table)
         ? ["account_id", "id"]
@@ -123,9 +126,9 @@ describe("baseline migration", () => {
   it("counts on from the single-user versions, so every single-user export (8 or lower) is older", () => {
     const { db } = freshDb();
     // The baseline (9), then one per migration: 0001 oauth, 0002 planner and links, 0003 calendar feed, 0004 ai
-    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings.
-    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 20);
-    expect(schemaVersion(db)).toBe(28);
+    // settings, 0005 person languages, 0006 meetings, 0007 todos on meetings, 0008 todo series, 0009 shared projects, 0010 date and time formats, 0011 people as users, 0012 sign-in with omeldar, 0013 assignees, 0014 project view, 0015 people in meetings, 0016 notifications and action needed, 0017 members of shared planned time, 0018 phone links for drawings, 0019 closed status, 0020 oauth refresh tokens, 0021 feedback reports, 0022 intake keys.
+    expect(schemaVersion(db)).toBe(SCHEMA_BASE + 23);
+    expect(schemaVersion(db)).toBe(31);
   });
 
   it("gives every user table an account_id and every id table the key (account_id, id)", () => {
@@ -416,6 +419,164 @@ describe("todo series migration", () => {
     // Deleting the todo deletes its repeat.
     sqlite.exec("DELETE FROM todos WHERE account_id = 1 AND id = 1");
     expect(countOf(sqlite, "series")).toBe(2);
+    sqlite.close();
+  });
+});
+
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+
+describe("oauth refresh tokens migration", () => {
+  it("moves the refresh token of every live grant, so connected apps keep refreshing", () => {
+    const file = tempFile();
+    const old = new Database(file);
+    old.pragma("foreign_keys = ON");
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0020_oauth_refresh_tokens") });
+    const later = "2026-12-01T10:00:00.000Z";
+    const raw = `spz_${"a".repeat(40)}`;
+    old.exec(`
+      INSERT INTO accounts (id, username, display_name, time_zone, status, webauthn_user_id, created_at, updated_at)
+        VALUES (1, 'anna', 'Anna', 'UTC', 'active', 'w-anna', '${T}', '${T}');
+      INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES ('c1', 'Claude', '[]', '${T}');
+      INSERT INTO api_tokens (id, account_id, name, prefix, token_hash, scope, created_at, expires_at)
+        VALUES (1, 1, 'Claude', 'spz_aaaaaaaa', '${sha(raw)}', 'write', '${T}', '${later}'),
+               (2, 1, 'Claude 2', 'spz_bbbbbbbb', 'x', 'write', '${T}', '${later}');
+      INSERT INTO oauth_grants (id, account_id, client_id, token_id, refresh_hash, scope, created_at, expires_at)
+        VALUES (1, 1, 'c1', 1, '${sha("live-refresh")}', 'write', '${T}', '2027-01-30T10:00:00.000Z');
+      INSERT INTO oauth_grants (id, account_id, client_id, token_id, refresh_hash, scope, created_at, expires_at, revoked_at)
+        VALUES (2, 1, 'c1', 2, '${sha("ended-refresh")}', 'write', '${T}', '2027-01-30T10:00:00.000Z', '${T}');
+    `);
+    old.close();
+
+    const db = openDb(file);
+    const sqlite = db.$client;
+    expect(sqlite.prepare("SELECT hash, grant_id, used_at FROM oauth_refresh_tokens").all()).toEqual([
+      { hash: sha("live-refresh"), grant_id: 1, used_at: null },
+    ]);
+    const columns = (
+      sqlite.prepare("SELECT name FROM pragma_table_info('oauth_grants')").all() as {
+        name: string;
+      }[]
+    ).map((c) => c.name);
+    expect(columns).not.toContain("refresh_hash");
+    // The 30-day access token keeps its expiry; the old refresh token gives a day-long one.
+    expect(sqlite.prepare("SELECT expires_at FROM api_tokens WHERE id = 1").get()).toEqual({
+      expires_at: later,
+    });
+    const oauth = createOAuth(db, () => new Date("2026-11-10T10:00:00.000Z"));
+    const answer = oauth.refresh({ refresh_token: "live-refresh", client_id: "c1" });
+    expect(answer.expires_in).toBe(24 * 60 * 60);
+    expect(() => oauth.refresh({ refresh_token: "ended-refresh" })).toThrow(/refresh token/);
+    expect(sqlite.pragma("foreign_key_check")).toEqual([]);
+    sqlite.close();
+  });
+});
+
+/** The line the report form writes under a report. */
+const reportFooter = (who: string) =>
+  `\n---\nSent by Anna Berg (@${who}) from \`/board\`, Sloppanizer 1.3.0.`;
+
+describe("feedback reports migration", () => {
+  it("keeps every notification while the kinds grow by report_done", () => {
+    const file = tempFile();
+    const old = new Database(file);
+    old.pragma("foreign_keys = ON");
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0021_feedback_reports") });
+    old
+      .prepare(
+        `INSERT INTO accounts (id, username, display_name, time_zone, status, webauthn_user_id, created_at, updated_at)
+         VALUES (1, 'anna', 'Anna', 'UTC', 'active', 'w-anna', ?, ?)`,
+      )
+      .run(T, T);
+    fillAccount(old, 1);
+    old.exec(`
+      INSERT INTO notifications (recipient_id, todo_account_id, todo_id, kind, actor, excerpt, created_at)
+        VALUES (1, 1, 1, 'commented', 'bobo', 'Done.', '${T}'), (1, 1, 2, 'action_needed', 'assistant', 'Approve', '${T}');
+    `);
+    const before = old.prepare("SELECT * FROM notifications ORDER BY id").all();
+    old.close();
+
+    const { $client: sqlite } = openDb(file);
+    expect(sqlite.prepare("SELECT * FROM notifications ORDER BY id").all()).toEqual(before);
+    expect(sqlite.pragma("foreign_key_check")).toEqual([]);
+    sqlite.exec(`INSERT INTO notifications (recipient_id, todo_account_id, todo_id, kind, actor, created_at)
+      VALUES (1, 1, 1, 'report_done', 'root', '${T}')`);
+    expect(() =>
+      sqlite.exec(`INSERT INTO notifications (recipient_id, todo_account_id, todo_id, kind, actor, created_at)
+        VALUES (1, 1, 1, 'nonsense', 'root', '${T}')`),
+    ).toThrow(/CHECK constraint failed/);
+    // A report row goes with its todo.
+    sqlite.exec(`INSERT INTO feedback_reports (account_id, todo_id, reporter_id, kind, title, created_at)
+      VALUES (1, 2, 1, 'bug', 'Board drops cards', '${T}')`);
+    sqlite.exec("DELETE FROM todos WHERE account_id = 1 AND id = 2");
+    expect(countOf(sqlite, "feedback_reports")).toBe(0);
+    sqlite.close();
+  });
+
+  it("links the reports sent before it to their senders, through the requester the form set", () => {
+    const file = tempFile();
+    const old = new Database(file);
+    old.pragma("foreign_keys = ON");
+    migrate(drizzle(old), { migrationsFolder: migrationsBefore("0021_feedback_reports") });
+    const add = old.prepare(
+      `INSERT INTO accounts (id, username, display_name, time_zone, status, kind, webauthn_user_id, created_at, updated_at)
+       VALUES (?, ?, ?, 'UTC', 'active', ?, ?, ?, ?)`,
+    );
+    add.run(1, "anna", "Anna", "user", "w-anna", T, T);
+    add.run(2, "~feedback", "Sloppanizer", "space", "w-fb", T, T);
+    add.run(3, "~home", "Home", "space", "w-home", T, T);
+    old.exec(`
+      INSERT INTO spaces (account_id, system_key, created_at) VALUES (2, 'feedback', '${T}'), (3, NULL, '${T}');
+      INSERT INTO labels (account_id, id, name, name_key, scope, value, color, created_at, updated_at) VALUES
+        (2, 1, 'type::bug', 'type::bug', 'type', 'bug', '#F2555A', '${T}', '${T}'),
+        (2, 2, 'type::feature', 'type::feature', 'type', 'feature', '#4C9AFF', '${T}', '${T}');
+      INSERT INTO people (account_id, id, first_name, last_name, username, created_at, updated_at) VALUES
+        (2, 1, 'Anna', 'Berg', 'anna', '${T}', '${T}'), (3, 1, 'Anna', 'Berg', 'anna', '${T}', '${T}');
+    `);
+    const todo = old.prepare(
+      `INSERT INTO todos (account_id, id, title, description_md, created_at, updated_at, last_activity_at)
+       VALUES (?, ?, ?, ?, '${T}', '${T}', '${T}')`,
+    );
+    todo.run(2, 1, "Board drops cards", `Dragging to Done loses it.\nEvery time.\n${reportFooter("anna")}`);
+    todo.run(2, 2, "Dark planner", reportFooter("anna").trim());
+    // Written by an admin, with Anna only as requester: no report.
+    todo.run(2, 3, "Ask Anna", "Call her.");
+    // A shared project that is not the feedback one: no report.
+    todo.run(3, 1, "Board drops cards", `Text\n${reportFooter("anna")}`);
+    old.exec(`
+      INSERT INTO todo_labels (account_id, todo_id, label_id) VALUES (2, 1, 1), (2, 2, 2);
+      INSERT INTO todo_people (account_id, todo_id, person_id, role, created_at) VALUES
+        (2, 1, 1, 'requester', '${T}'), (2, 2, 1, 'requester', '${T}'), (2, 3, 1, 'requester', '${T}'),
+        (3, 1, 1, 'requester', '${T}');
+    `);
+    old.close();
+
+    const { $client: sqlite } = openDb(file);
+    expect(
+      sqlite
+        .prepare(
+          "SELECT account_id, todo_id, reporter_id, kind, title, description, page FROM feedback_reports ORDER BY todo_id",
+        )
+        .all(),
+    ).toEqual([
+      {
+        account_id: 2,
+        todo_id: 1,
+        reporter_id: 1,
+        kind: "bug",
+        title: "Board drops cards",
+        description: "Dragging to Done loses it.\nEvery time.",
+        page: null,
+      },
+      {
+        account_id: 2,
+        todo_id: 2,
+        reporter_id: 1,
+        kind: "feature",
+        title: "Dark planner",
+        description: "",
+        page: null,
+      },
+    ]);
     sqlite.close();
   });
 });

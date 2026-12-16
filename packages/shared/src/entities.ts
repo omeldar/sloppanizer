@@ -187,6 +187,23 @@ export type TodoLinks = z.infer<typeof TodoLinks>;
 export const TodoUrl = z.strictObject({ id: Id, url: z.string(), label: z.string() });
 export type TodoUrl = z.infer<typeof TodoUrl>;
 
+/**
+ * The state of a GitHub issue or pull request, or a GitLab issue or merge request, that a todo links to
+ * (S5#20). `ref` is "owner/repo#12" (issue, GitHub pull request) or "group/project!3" (GitLab merge request).
+ * `problem` says why the state is unknown: "not_found" (missing, or private without a token), "unavailable"
+ * (the service did not answer, or its rate limit is used up).
+ */
+export const IssueState = z.strictObject({
+  urlId: Id,
+  provider: z.enum(["github", "gitlab"]),
+  kind: z.enum(["issue", "pull"]),
+  ref: z.string(),
+  state: z.enum(["open", "closed", "merged", "unknown"]),
+  title: z.string().nullable(),
+  problem: z.enum(["not_found", "unavailable"]).nullable(),
+});
+export type IssueState = z.infer<typeof IssueState>;
+
 export const Todo = z.strictObject({
   id: Id,
   projectId: Id.nullable(),

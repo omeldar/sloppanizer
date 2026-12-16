@@ -1,21 +1,35 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type TokenScope, TOKEN_PREFIX_LENGTH } from "@organizer/shared";
-import { and, eq, isNull, lt, notExists, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, notExists, sql } from "drizzle-orm";
 import type { Clock } from "../clock.ts";
-import { oauthClients, oauthGrants } from "../db/auth-schema.ts";
+import { accounts, oauthClients, oauthGrants, oauthRefreshTokens } from "../db/auth-schema.ts";
 import type { Db } from "../db/index.ts";
 import { apiTokens } from "../db/schema.ts";
 import { ApiError } from "../http/errors.ts";
-import { createToken, generateRawToken, hashToken, MAX_ACTIVE_TOKENS, revokeToken } from "./tokens.ts";
+import {
+  createToken,
+  generateRawToken,
+  hashToken,
+  liveGrantExpiries,
+  MAX_ACTIVE_TOKENS,
+  revokeToken,
+} from "./tokens.ts";
 
 /**
  * OAuth 2.1 for MCP clients (authorization code with PKCE, public clients, dynamic registration). An
  * approved grant gets an API token of the account as its access token: it shows on the tokens page,
  * revoking it there ends the grant, and every API rule for tokens applies to it.
+ *
+ * Access tokens last a day; the client renews them with its refresh token, which rotates on every use.
+ * A refresh token still works for REFRESH_GRACE_MS after its first use (an answer lost on the way, or two
+ * refreshes at the same moment). Used again after that, it was copied: the grant ends and its access token
+ * with it, so both the thief and the app have to connect again (OAuth 2.1 4.3.1, refresh token rotation).
  */
 
-export const ACCESS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const ACCESS_TTL_MS = 24 * 60 * 60 * 1000;
+/** The grant ends when it was not refreshed for this long; every refresh starts it again. */
 export const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+export const REFRESH_GRACE_MS = 60 * 1000;
 const CODE_TTL_MS = 10 * 60 * 1000;
 /** Registered clients that never got a grant are dropped after this. */
 const UNUSED_CLIENT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -264,6 +278,9 @@ export interface TokenAnswer {
   scope: TokenScope;
 }
 
+const invalidRefresh = () =>
+  new OAuthError("invalid_grant", "The refresh token is unknown, revoked or expired. Connect again.");
+
 /** The OAuth state of one server: pending codes live in memory (10 minutes, one use). */
 export function createOAuth(db: Db, clock: Clock) {
   const codes = new Map<string, PendingCode>();
@@ -292,13 +309,14 @@ export function createOAuth(db: Db, clock: Clock) {
   /** A free token name for the client: "Claude", else "Claude 2", "Claude 3", ... */
   function tokenName(accountId: number, base: string): string {
     const nowMs = clock().getTime();
+    const connected = liveGrantExpiries(db, accountId, nowMs);
     const taken = new Set(
       db
         .select()
         .from(apiTokens)
         .where(and(eq(apiTokens.accountId, accountId), isNull(apiTokens.revokedAt)))
         .all()
-        .filter((row) => row.expiresAt === null || Date.parse(row.expiresAt) > nowMs)
+        .filter((row) => row.expiresAt === null || Date.parse(row.expiresAt) > nowMs || connected.has(row.id))
         .map((row) => row.name.toLowerCase()),
     );
     const name = base.toLowerCase() === "you" ? `${base} app` : base;
@@ -372,16 +390,20 @@ export function createOAuth(db: Db, clock: Clock) {
         throw error;
       }
       const refreshToken = random(32);
-      db.insert(oauthGrants)
+      const grant = db
+        .insert(oauthGrants)
         .values({
           accountId: pending.accountId,
           clientId: client.id,
           tokenId: created.token.id,
-          refreshHash: sha256(refreshToken),
           scope: pending.scope,
           createdAt: now.toISOString(),
           expiresAt: new Date(nowMs + REFRESH_TTL_MS).toISOString(),
         })
+        .returning()
+        .get();
+      db.insert(oauthRefreshTokens)
+        .values({ hash: sha256(refreshToken), grantId: grant.id, createdAt: now.toISOString() })
         .run();
       db.update(oauthClients)
         .set({ lastUsedAt: now.toISOString() })
@@ -397,33 +419,48 @@ export function createOAuth(db: Db, clock: Clock) {
     });
   }
 
-  /** Rotates both tokens. Fails once the grant's token was revoked (tokens page) or the grant expired. */
+  /** Ends a grant by id, if it is still live (also revokes its access token). */
+  function endGrantNow(grantId: number): void {
+    const grant = db.select().from(oauthGrants).where(eq(oauthGrants.id, grantId)).get();
+    if (grant && grant.revokedAt === null) endGrant(grant);
+  }
+
+  /**
+   * Rotates both tokens. Fails once the grant ended: its token was revoked on the tokens page, the
+   * account was disabled, the grant was not refreshed for REFRESH_TTL_MS, or a used refresh token came
+   * back after the grace (then the grant ends here).
+   */
   function refresh(params: { refresh_token?: string; client_id?: string }): TokenAnswer {
     const nowMs = clock().getTime();
-    const grant = params.refresh_token
+    const now = new Date(nowMs).toISOString();
+    const row = params.refresh_token
       ? db
           .select()
-          .from(oauthGrants)
-          .where(eq(oauthGrants.refreshHash, sha256(params.refresh_token)))
+          .from(oauthRefreshTokens)
+          .where(eq(oauthRefreshTokens.hash, sha256(params.refresh_token)))
           .get()
       : undefined;
-    const invalid = new OAuthError(
-      "invalid_grant",
-      "The refresh token is unknown, revoked or expired. Connect again.",
-    );
-    if (!grant || grant.revokedAt !== null || Date.parse(grant.expiresAt) <= nowMs) throw invalid;
-    if (params.client_id !== undefined && params.client_id !== grant.clientId) throw invalid;
+    if (!row) throw invalidRefresh();
+    const grant = db.select().from(oauthGrants).where(eq(oauthGrants.id, row.grantId)).get();
+    if (!grant || grant.revokedAt !== null || Date.parse(grant.expiresAt) <= nowMs) throw invalidRefresh();
+    if (params.client_id !== undefined && params.client_id !== grant.clientId) throw invalidRefresh();
+    if (row.usedAt !== null && nowMs - Date.parse(row.usedAt) > REFRESH_GRACE_MS) {
+      // Reuse after the grace: someone else holds a copy. End the whole grant (RFC 9700 4.14.2).
+      endGrantNow(grant.id);
+      throw invalidRefresh();
+    }
     const token = db.select().from(apiTokens).where(eq(apiTokens.id, grant.tokenId)).get();
-    if (!token || token.revokedAt !== null) {
-      db.update(oauthGrants)
-        .set({ revokedAt: new Date(nowMs).toISOString() })
-        .where(eq(oauthGrants.id, grant.id))
-        .run();
-      throw invalid;
+    const account = db
+      .select({ status: accounts.status })
+      .from(accounts)
+      .where(eq(accounts.id, grant.accountId))
+      .get();
+    if (!token || token.revokedAt !== null || account?.status !== "active") {
+      endGrantNow(grant.id);
+      throw invalidRefresh();
     }
     const raw = generateRawToken();
     const next = random(32);
-    const now = new Date(nowMs).toISOString();
     db.transaction(() => {
       db.update(apiTokens)
         .set({
@@ -433,12 +470,25 @@ export function createOAuth(db: Db, clock: Clock) {
         })
         .where(eq(apiTokens.id, token.id))
         .run();
+      // The grace runs from the first use, so using the token again within it cannot stretch it.
+      if (row.usedAt === null) {
+        db.update(oauthRefreshTokens).set({ usedAt: now }).where(eq(oauthRefreshTokens.hash, row.hash)).run();
+      }
+      db.insert(oauthRefreshTokens)
+        .values({ hash: sha256(next), grantId: grant.id, createdAt: now })
+        .run();
+      // Used tokens are kept to recognise a reuse; past the grant's lifetime nobody holds them any more.
+      db.delete(oauthRefreshTokens)
+        .where(
+          and(
+            eq(oauthRefreshTokens.grantId, grant.id),
+            isNotNull(oauthRefreshTokens.usedAt),
+            lt(oauthRefreshTokens.usedAt, new Date(nowMs - REFRESH_TTL_MS).toISOString()),
+          ),
+        )
+        .run();
       db.update(oauthGrants)
-        .set({
-          refreshHash: sha256(next),
-          refreshedAt: now,
-          expiresAt: new Date(nowMs + REFRESH_TTL_MS).toISOString(),
-        })
+        .set({ refreshedAt: now, expiresAt: new Date(nowMs + REFRESH_TTL_MS).toISOString() })
         .where(eq(oauthGrants.id, grant.id))
         .run();
       db.update(oauthClients).set({ lastUsedAt: now }).where(eq(oauthClients.id, grant.clientId)).run();
@@ -452,13 +502,13 @@ export function createOAuth(db: Db, clock: Clock) {
     };
   }
 
-  /** Token revocation (RFC 7009): a refresh token or an access token of a grant ends the grant. */
+  /** Token revocation (RFC 7009): any refresh token or the access token of a grant ends the grant. */
   function revoke(value: string | undefined): void {
     if (!value) return;
     const byRefresh = db
       .select()
-      .from(oauthGrants)
-      .where(eq(oauthGrants.refreshHash, sha256(value)))
+      .from(oauthRefreshTokens)
+      .where(eq(oauthRefreshTokens.hash, sha256(value)))
       .get();
     const token = byRefresh
       ? undefined
@@ -467,9 +517,11 @@ export function createOAuth(db: Db, clock: Clock) {
           .from(apiTokens)
           .where(eq(apiTokens.tokenHash, hashToken(value)))
           .get();
-    const grant =
-      byRefresh ??
-      (token ? db.select().from(oauthGrants).where(eq(oauthGrants.tokenId, token.id)).get() : undefined);
+    const grant = byRefresh
+      ? db.select().from(oauthGrants).where(eq(oauthGrants.id, byRefresh.grantId)).get()
+      : token
+        ? db.select().from(oauthGrants).where(eq(oauthGrants.tokenId, token.id)).get()
+        : undefined;
     if (grant && grant.revokedAt === null) endGrant(grant);
   }
 

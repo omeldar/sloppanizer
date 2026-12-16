@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Clock } from "../clock.ts";
 import type { Db } from "../db/index.ts";
 import { getAccount, toAuthAccount } from "../services/accounts.ts";
+import { INTAKE_PATH } from "../routes/intake.ts";
 import { isPublicOAuthPath } from "../routes/oauth.ts";
 import { looksLikeAccessToken, readAccessToken } from "../services/auth/access-token.ts";
 import type { AuthServices } from "../services/auth/index.ts";
@@ -252,6 +253,22 @@ export function registerSecurity(app: FastifyInstance, options: SecurityOptions)
         return reply
           .header("Access-Control-Allow-Methods", "GET, POST")
           .header("Access-Control-Allow-Headers", "authorization, content-type, mcp-protocol-version")
+          .header("Access-Control-Max-Age", "600")
+          .status(204)
+          .send();
+      }
+      return;
+    }
+    if ((request.url.split("?")[0] ?? "") === INTAKE_PATH) {
+      // Other websites post reports here (#60). Any site may ask; the route lets only the sites of the
+      // key through, and the answer carries nothing but "received". No cookies, no credentials.
+      reply.header("Vary", "Origin");
+      const origin = request.headers.origin;
+      if (origin !== undefined) reply.header("Access-Control-Allow-Origin", origin);
+      if (request.method === "OPTIONS") {
+        return reply
+          .header("Access-Control-Allow-Methods", "POST")
+          .header("Access-Control-Allow-Headers", "content-type")
           .header("Access-Control-Max-Age", "600")
           .status(204)
           .send();

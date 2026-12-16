@@ -8,6 +8,54 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.5.0 (2026-12-16)
+
+- Linked issues (S5#20): a web link to a GitHub issue or pull request, or a GitLab issue or merge request,
+  shows its state next to it on the todo (Open, Closed, Merged, or Unknown with the reason on hover), so a
+  todo still in progress whose issue is done stands out. Public ones work as they are; private ones and
+  self-hosted GitLab need `SLOPPANIZER_GITHUB_TOKEN`, `SLOPPANIZER_GITLAB_TOKEN` or
+  `SLOPPANIZER_GITLAB_HOSTS`. API: `GET /api/v1/todos/{id}/issues`.
+- Dependencies: cross-spawn 7.1.2 (through the MCP SDK; GHSA-ghv9-86vm-4v8m, command injection on Windows),
+  minimatch 11.0.9 and glob 14.0.7 (through @fastify/static; GHSA-cf2h-pxjq-68xw and three moderate
+  advisories). Lockfile only.
+- Deleting a project (S5#24): "Delete project…" at the bottom of Edit project (the project page's button or
+  the sidebar's ⋯ menu), and "Delete project" in the sidebar menu, open a confirmation that says what
+  happens (its todos move to the Inbox with a line in each history, its notes stay without a project, its
+  intake keys are deleted) and asks to type the project's name. Deleting from the project's own page goes
+  to the Inbox. Only in your own tab: a shared project is still deleted by its owners under Share and
+  settings. Same `DELETE /api/v1/projects/{id}` as before; the server is unchanged.
+- Projects page (S5#23): "Projects" in the sidebar (or `/projects`, or Manage projects in the palette) lists
+  every project with its address, open todos and active intake keys, with New project, Archive and Restore
+  (archived ones folded away), and your shared projects with your role and Share and settings. Each project
+  has a settings page (`/projects/<slug>/settings`, from its row, its page's Settings button or the sidebar
+  menu): name, address (the slug; the page follows a new one), description and color; its intake keys
+  (only that project's, made for it without choosing, changed or revoked there); Archive or Restore; and
+  Delete, which names what happens (todos to the Inbox, notes without a project, intake keys deleted) and
+  asks to type the project's name first.
+- Intake keys can be changed (S5#23): "Change" on a key edits its name, the sites that may use it and its
+  limit per hour, without a new key, on the project's settings page and under Settings, Intake keys. API:
+  `PATCH /api/v1/intake-keys/{id}` (browser session only); a revoked key answers 409, and its project and
+  site name cannot be changed.
+- Intake keys: your other websites can send bug reports and feature requests into one of your projects.
+  Under Settings, Intake keys, a key is made for one project, a site name (label `source::<site>`), the
+  sites that may use it from a browser and a limit per hour; it is shown once and can be revoked. Sites post
+  to `POST /api/v1/intake` (no sign-in, the key in the body); the key can only add a todo to its project.
+  10 reports per 10 minutes per IP, size limits, a hidden bot field. The visitor's text is kept as plain
+  text, and reports never get the `agent` label. Form to copy and API: `docs/INTAKE.md` (#60).
+- Bug reports and feature requests: when one is marked done (in the app, in bulk or through MCP), the
+  user who sent it gets a notification in the bell, which opens what they sent: title, description (as
+  plain text, as they wrote it, even if it was edited since), the page and the time. The link to the
+  sender is stored with the report (new table `feedback_reports`, migration 0021), not read from the
+  "Sent by" line. Reports sent before this release are linked by the migration through the requester the
+  form set (their page is not recovered). MCP `list_notifications` lists them as `Bug report "<title>"`
+  (S5#21).
+- MCP connectors (OAuth): access tokens last 1 day instead of 30; the client renews them with its refresh
+  token, which rotates on every use. A refresh token used again more than 60 seconds after its first use
+  ends the connection (it was copied), and so does a refresh while the account is disabled. Connections
+  made before keep working: their access token runs out on its old date and the next refresh gives
+  day-long ones. Under Settings, API tokens a connected app stays listed as active until the connection
+  ends. The consent page says when the app registered (security review L9, #45).
+
 ## 1.4.0 (2026-12-01)
 
 - Status "Closed": for a todo that will not be done (decided against, overtaken, not needed any more). It

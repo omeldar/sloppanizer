@@ -213,6 +213,8 @@ export async function oauthRoutes(app: App, deps: Deps, auth: AuthServices): Pro
       const { client, redirectUri, scope } = checked.request;
       return {
         clientName: client.name,
+        // An app registered moments ago that you did not just connect is a warning sign (review L9).
+        clientRegisteredAt: client.createdAt,
         redirectHost: new URL(redirectUri).host || new URL(redirectUri).protocol,
         scope,
         denyUrl: withParams(redirectUri, {
