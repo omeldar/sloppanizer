@@ -733,6 +733,28 @@ the table's definition in `sqlite_master` (so later columns are carried along), 
 `foreign_key_check`, once, on the first start whose CHECK lacks `closed`. A fresh database goes the same
 way right after its baseline.
 
+## 2026-12-16 Linked GitHub and GitLab issues show their state (S5#20)
+
+**Read the state live, store nothing.** The ask: see at a glance that the linked issue is done while the todo is
+still in progress. The links are already web links on the todo, so no new field or migration: the server parses
+each link and, for the ones that are a GitHub issue or pull request or a GitLab issue or merge request, asks the
+service's API. Nothing is stored, so there is nothing to sync or go stale; a 5-minute in-memory cache (1 minute
+after an error, at most 2000 entries) keeps a busy page under GitHub's 60 unauthenticated requests an hour.
+
+**The server asks, not the browser.** GitHub's API answers browsers too, but tokens for private repositories
+must not reach the web app, and one cache serves everyone.
+
+**No open fetcher.** Only `github.com` and `gitlab.com` plus hosts the operator lists in
+`SLOPPANIZER_GITLAB_HOSTS` are recognised. Owner, project and number are checked against a strict pattern and
+encoded, the request goes to that service's API host with redirects refused and a 5-second timeout, and each
+token is sent to its own host only. The route takes a todo id, not a URL, so it only looks up links of a todo the
+caller can see.
+
+**States:** open, closed, merged (GitHub pull requests with `merged_at`, GitLab merge requests), and unknown with
+a reason: `not_found` (missing, or private without a token) or `unavailable` (no answer, rate limit). Not done:
+closing the todo automatically when the issue closes (the todo may have steps left, which is the point of the
+ask), webhooks, and the state in MCP's `get_todo`.
+
 ## 2026-12-01 Migrations renumbered when 1.4.0 was merged back into dev
 
 1.4.0 went out from `main` with migration 0019_todo_closed while `dev` already had its own 0019-0021 (oauth

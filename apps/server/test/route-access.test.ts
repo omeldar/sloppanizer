@@ -50,6 +50,7 @@ const MATRIX: [method: string, path: string, access: Access][] = [
   ["POST", "/todos/1/links", "write"],
   ["DELETE", "/todos/1/links/2", "write"],
   ["POST", "/todos/1/checklist", "write"],
+  ["GET", "/todos/1/issues", "read"],
   ["POST", "/todos/1/urls", "write"],
   ["PATCH", "/todos/1/urls/2", "write"],
   ["DELETE", "/todos/1/urls/2", "write"],

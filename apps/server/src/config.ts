@@ -9,6 +9,7 @@ import { BlockList, isIP } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DataKeyError, parseDataKey } from "./services/auth/crypto.ts";
+import type { IssueSettings } from "./services/issues.ts";
 
 export interface Config {
   port: number;
@@ -61,6 +62,8 @@ export interface Config {
     localLoginEnds: { on: string; at: Date } | null;
   };
   production: boolean;
+  /** Looking up linked GitHub and GitLab issues (S5#20); see services/issues.ts. */
+  issues: IssueSettings;
 }
 
 export class ConfigError extends Error {}
@@ -267,6 +270,7 @@ export function loadConfig(env: Env = process.env): Config {
 
   const dataDir = resolve(env.SLOPPANIZER_DATA_DIR || join(homedir(), ".local", "share", "sloppanizer"));
   return {
+    issues: issueSettings(env),
     port,
     host: env.SLOPPANIZER_HOST || "127.0.0.1",
     dataDir,
@@ -297,4 +301,32 @@ export function loadConfig(env: Env = process.env): Config {
       localLoginEnds,
     },
   };
+}
+
+/**
+ * SLOPPANIZER_GITHUB_TOKEN (read-only, for private repositories), SLOPPANIZER_GITLAB_TOKEN (for gitlab.com)
+ * and SLOPPANIZER_GITLAB_HOSTS: further GitLab hosts, comma-separated, each "host" or "host=token".
+ */
+function issueSettings(env: Env): IssueSettings {
+  const hosts: IssueSettings["gitlabHosts"] = [
+    { host: "gitlab.com", token: env.SLOPPANIZER_GITLAB_TOKEN?.trim() || null },
+  ];
+  for (const entry of (env.SLOPPANIZER_GITLAB_HOSTS ?? "").split(",")) {
+    const [rawHost = "", ...rest] = entry.trim().split("=");
+    const host = rawHost.trim().toLowerCase();
+    if (host === "") continue;
+    if (
+      !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) ||
+      host === "github.com"
+    ) {
+      throw new ConfigError(
+        `SLOPPANIZER_GITLAB_HOSTS takes host names like gitlab.example.com, got "${host}".`,
+      );
+    }
+    const token = rest.join("=").trim() || null;
+    const existing = hosts.find((h) => h.host === host);
+    if (existing) existing.token = token ?? existing.token;
+    else hosts.push({ host, token });
+  }
+  return { githubToken: env.SLOPPANIZER_GITHUB_TOKEN?.trim() || null, gitlabHosts: hosts };
 }

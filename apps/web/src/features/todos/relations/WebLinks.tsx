@@ -1,9 +1,9 @@
-import { type Todo, UrlInput } from "@organizer/shared";
+import { type IssueState, type Todo, UrlInput } from "@organizer/shared";
 import { type FormEvent, useState } from "react";
 import { useToast } from "../../../components/toast/ToastProvider.tsx";
 import { Button } from "../../../components/ui.tsx";
 import { errorMessage } from "../../../lib/api.ts";
-import { useAddUrls, useRemoveUrl } from "../../../lib/queries.ts";
+import { useAddUrls, useIssueStates, useRemoveUrl } from "../../../lib/queries.ts";
 import styles from "./Relations.module.css";
 
 /** The host of a URL without "www.", for links without a label. */
@@ -17,6 +17,33 @@ export function urlHost(url: string): string {
   }
 }
 
+/** Links the server may know the state of: GitHub issues and pulls, GitLab issues and merge requests. */
+const ISSUE_PATH = /\/(issues|pull|merge_requests)\/\d+/;
+
+const STATE_TEXT: Record<IssueState["state"], string> = {
+  open: "Open",
+  closed: "Closed",
+  merged: "Merged",
+  unknown: "Unknown",
+};
+
+/** What the badge's tooltip says: the issue's own title, or why its state is unknown. */
+export function issueTooltip(issue: IssueState): string {
+  const what =
+    issue.provider === "github"
+      ? issue.kind === "pull"
+        ? "Pull request"
+        : "Issue"
+      : issue.kind === "pull"
+        ? "Merge request"
+        : "Issue";
+  if (issue.problem === "not_found")
+    return `${what} ${issue.ref}: not found, or private (the server has no access).`;
+  if (issue.problem === "unavailable")
+    return `${what} ${issue.ref}: ${issue.provider === "github" ? "GitHub" : "GitLab"} did not answer. Try again later.`;
+  return `${what} ${issue.ref}: ${STATE_TEXT[issue.state].toLowerCase()}${issue.title ? `. ${issue.title}` : ""}`;
+}
+
 /** Web links of a todo (tickets, docs, pull requests): open, add, remove. */
 export function WebLinks({ todo }: { todo: Todo }) {
   const add = useAddUrls(todo.id);
@@ -25,6 +52,13 @@ export function WebLinks({ todo }: { todo: Todo }) {
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const linkKey = todo.urls.map((u) => `${u.id}:${u.url}`).join(" ");
+  const issues = useIssueStates(
+    todo.id,
+    linkKey,
+    todo.urls.some((u) => ISSUE_PATH.test(u.url)),
+  );
+  const issueOf = new Map((issues.data ?? []).map((issue) => [issue.urlId, issue]));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -56,6 +90,15 @@ export function WebLinks({ todo }: { todo: Todo }) {
                 <span className={styles.webLinkLabel}>{link.label || urlHost(link.url)}</span>
                 {link.label && <span className={styles.webLinkHost}>{urlHost(link.url)}</span>}
               </a>
+              {issueOf.has(link.id) && (
+                <span
+                  className={styles.issueState}
+                  data-state={issueOf.get(link.id)!.state}
+                  title={issueTooltip(issueOf.get(link.id)!)}
+                >
+                  {STATE_TEXT[issueOf.get(link.id)!.state]}
+                </span>
+              )}
               <button
                 type="button"
                 className={styles.rowMenu}
