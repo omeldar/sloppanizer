@@ -8,6 +8,8 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.5.0 (2026-12-16)
+
 - Linked issues (S5#20): a web link to a GitHub issue or pull request, or a GitLab issue or merge request,
   shows its state next to it on the todo (Open, Closed, Merged, or Unknown with the reason on hover), so a
   todo still in progress whose issue is done stands out. Public ones work as they are; private ones and
