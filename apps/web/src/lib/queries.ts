@@ -437,6 +437,25 @@ export function useUpdateProject() {
   });
 }
 
+/**
+ * Deletes a project (S5#24): its todos move to the Inbox and its notes to no project (the server does
+ * that), and its intake keys go with it.
+ */
+export function useDeleteProject() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiVoid(`/projects/${id}`, { method: "DELETE" }),
+    // Not awaited: the dialog that deleted it closes at once instead of waiting for every list.
+    onSuccess: () => {
+      void Promise.all([
+        invalidateTodoViews(client),
+        client.invalidateQueries({ queryKey: ["notes"] }),
+        client.invalidateQueries({ queryKey: ["intakeKeys"] }),
+      ]);
+    },
+  });
+}
+
 /** Label changes show on every todo, so todo views refresh too. */
 function useLabelMutation<TInput>(fn: (input: TInput) => Promise<unknown>) {
   const client = useQueryClient();

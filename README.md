@@ -23,6 +23,10 @@ they sat untouched, and tells you why each one is where it is.
   status, Closed, is for todos that will not be done (decided against, overtaken): it leaves the lists
   like Done, and shows in the Done column marked "closed".
 - Projects open as a list or a board, as you choose in Settings (saved to your account).
+- Edit project (on the project's page, or the sidebar's ⋯ menu) changes a project's name, description and
+  color, and ends with "Delete project…": it names what happens (todos to the Inbox, notes without a
+  project, its intake keys deleted) and asks to type the project's name first. The sidebar menu has Delete
+  project too.
 - Statistics: worked time (planned time that has already happened) per project, requester and week,
   meetings (also per person in them), created vs done, when you work, done per day and how long todos took, as charts and tables.
 - Recurring: a view of every repeating todo with its next date and history. Time planned for a todo that
