@@ -3,10 +3,11 @@
 Any of your websites can have its own "report a bug / request a feature" form that lands as a todo in one
 of your Sloppanizer projects, like the form inside Sloppanizer does for the Sloppanizer project.
 
-1. In Sloppanizer, **Settings, Intake keys** (`/settings/intake`), choose **New intake key**: a name, the
-   project the reports go to, the site's short name (it becomes the label `source::<site>`), and the
-   addresses of the sites that may send from a browser (e.g. `https://goh.omeldar.com`). Copy the key: it is
-   shown once.
+1. In Sloppanizer, open the project's settings (**Projects**, the project's **Settings**, at
+   `/projects/<project>/settings`) or **Settings, Intake keys** (`/settings/intake`, every project's keys),
+   and choose **New intake key**: a name, the project the reports go to (fixed on a project's page), the
+   site's short name (it becomes the label `source::<site>`), and the addresses of the sites that may send
+   from a browser (e.g. `https://goh.omeldar.com`). Copy the key: it is shown once.
 2. Put the form below on the site.
 3. Reports arrive in that project as todos labelled `type::bug` or `type::feature` and `source::<site>`.
 
@@ -24,7 +25,10 @@ cannot set labels, people, dates or anyone to work on it. A key used in a web pa
   up to 32 KB. Unknown fields are refused (`422`).
 - **Bots:** a hidden field `website` that people leave empty. A report with it filled in is answered as
   received and dropped.
-- **Revoke** a key under Settings, Intake keys; it stops working at once. Deleting its project ends it too.
+- **Change** a key's name, sites and limit per hour on either page (**Change**); the key itself stays the
+  same, so the site keeps working. Its project and site name are fixed: for another one, make a new key.
+- **Revoke** a key on either page; it stops working at once. Archiving its project pauses it (refused until
+  the project is restored); deleting its project deletes it.
 
 **Incoming text is untrusted.** The todo's description says which key and site it came from, then holds
 everything the visitor sent (page, name, contact, description) inside one plain-text block: links, images

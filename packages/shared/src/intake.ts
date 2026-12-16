@@ -82,6 +82,24 @@ export const CreateIntakeKey = z.strictObject({
 export type CreateIntakeKey = z.infer<typeof CreateIntakeKey>;
 export type CreateIntakeKeyInput = z.input<typeof CreateIntakeKey>;
 
+/**
+ * Changes an active key's name, sites or hourly limit (S5#23). Its project and site name stay: they are
+ * what its reports are filed under, so a different project or source is a new key.
+ */
+export const UpdateIntakeKey = z
+  .strictObject({
+    name: z.string().trim().min(1, "Give the key a name.").max(60).optional(),
+    allowedOrigins: z.array(IntakeOrigin).max(20).optional(),
+    limitPerHour: z.number().int().min(1).max(500).optional(),
+  })
+  .refine(
+    (value) =>
+      value.name !== undefined || value.allowedOrigins !== undefined || value.limitPerHour !== undefined,
+    "Send a name, the sites or a limit.",
+  );
+export type UpdateIntakeKey = z.infer<typeof UpdateIntakeKey>;
+export type UpdateIntakeKeyInput = z.input<typeof UpdateIntakeKey>;
+
 /** Returned once by POST /intake-keys; the raw key is never stored. */
 export const CreatedIntakeKey = z.strictObject({ key: IntakeKey, raw: z.string() });
 export type CreatedIntakeKey = z.infer<typeof CreatedIntakeKey>;

@@ -162,6 +162,7 @@ function Sidebar({ open }: { open: boolean }) {
   const signups = useSignups(isAdmin && !inSpace);
   const projects = useProjects();
   const stats = useStats();
+  const navigate = useNavigate();
   const [newProject, setNewProject] = useState(false);
   const [editing, setEditing] = useState<{ id: number; step: "edit" | "delete" } | null>(null);
   const active = (projects.data ?? []).filter((p) => p.archivedAt === null);
@@ -185,7 +186,13 @@ function Sidebar({ open }: { open: boolean }) {
         <NavItem to="/stats" icon="stats" label="Statistics" keys="g c" />
       </ul>
       <div className={styles.sectionHead}>
-        <span>Projects</span>
+        {inSpace ? (
+          <span>Projects</span>
+        ) : (
+          <Link to="/projects" className={styles.sectionLink} title="Manage projects">
+            Projects
+          </Link>
+        )}
         <button
           type="button"
           className={styles.sectionAdd}
@@ -219,6 +226,11 @@ function Sidebar({ open }: { open: boolean }) {
                 ...(inSpace
                   ? []
                   : [
+                      {
+                        label: "Settings and intake keys",
+                        run: () =>
+                          void navigate({ to: "/projects/$slug/settings", params: { slug: project.slug } }),
+                      },
                       {
                         label: "Delete project",
                         danger: true,

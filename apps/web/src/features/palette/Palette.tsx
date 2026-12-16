@@ -71,6 +71,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     ...(projects.data ?? [])
       .filter((p) => p.archivedAt === null)
       .map((p) => ({ name: `Project ${p.name}`, to: "/projects/$slug", params: { slug: p.slug } })),
+    { name: "Manage projects", to: "/projects" },
     { name: "Labels", to: "/labels", keys: "g l" },
     { name: "People", to: "/people", keys: "g p" },
     { name: "People statistics", to: "/people/stats" },
