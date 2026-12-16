@@ -45,6 +45,7 @@ import {
   TimeBlock,
   type UpdateTimeBlock,
   type UrlInput,
+  IssueState,
 } from "@organizer/shared";
 import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -668,6 +669,19 @@ export const useUpdateUrl = (todoId: number) =>
 
 export const useRemoveUrl = (todoId: number) =>
   useTodoMutation((id: number) => api(Todo, `/todos/${todoId}/urls/${id}`, { method: "DELETE" }));
+
+/**
+ * The state of the GitHub and GitLab issues, pull and merge requests among a todo's links (S5#20).
+ * `linkKey` changes with the links, so adding one looks it up; the server keeps answers for minutes.
+ */
+export const useIssueStates = (todoId: number, linkKey: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["issues", todoId, linkKey] as const,
+    queryFn: () => api(z.array(IssueState), `/todos/${todoId}/issues`),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
 
 // ---------- planner ----------
 

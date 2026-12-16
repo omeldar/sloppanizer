@@ -33,6 +33,8 @@ import { noteRoutes } from "./routes/notes.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import { oauthRoutes } from "./routes/oauth.ts";
 import { plannerRoutes } from "./routes/planner.ts";
+import { issueRoutes } from "./routes/issues.ts";
+import { createIssueStates } from "./services/issues.ts";
 import { peopleStatsRoutes } from "./routes/people-stats.ts";
 import { peopleRoutes } from "./routes/people.ts";
 import { personTagRoutes } from "./routes/person-tags.ts";
@@ -68,6 +70,8 @@ export interface BuildOptions {
   claude?: ClaudeRunner;
   /** Stands in for auth.omeldar.com in tests. */
   omeldar?: OmeldarClient;
+  /** Stands in for api.github.com and GitLab in tests (S5#20). */
+  issueFetch?: typeof fetch;
 }
 
 /**
@@ -158,6 +162,7 @@ export async function buildApp(options: BuildOptions) {
   todoRoutes(app, deps);
   todoRelationRoutes(app, deps);
   plannerRoutes(app, deps);
+  issueRoutes(app, deps, createIssueStates({ settings: config.issues, fetch: options.issueFetch }));
   blockSeriesRoutes(app, deps);
   commentRoutes(app, deps);
   noteRoutes(app, deps);

@@ -36,6 +36,8 @@ export interface TestAppOptions {
   claude?: ClaudeRunner;
   /** Stands in for auth.omeldar.com. */
   omeldar?: OmeldarClient;
+  /** Stands in for api.github.com and GitLab. */
+  issueFetch?: typeof fetch;
   /** Collects every log line (all levels, redacted like the real server). */
   logs?: string[];
 }
@@ -85,6 +87,7 @@ export async function makeApp(options: TestAppOptions = {}) {
     ...(options.limits ? { limits: options.limits } : {}),
     ...(options.claude ? { claude: options.claude } : {}),
     ...(options.omeldar ? { omeldar: options.omeldar } : {}),
+    ...(options.issueFetch ? { issueFetch: options.issueFetch } : {}),
     ...(options.logs
       ? {
           logger: {

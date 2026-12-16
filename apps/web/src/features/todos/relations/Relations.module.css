@@ -307,6 +307,28 @@
   font-size: var(--fs-small);
 }
 
+/* State of a linked GitHub or GitLab issue (S5#20) */
+.issueState {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.issueState[data-state="open"] {
+  border-color: var(--amber-line);
+  background: var(--amber-tint);
+  color: var(--amber-text);
+}
+
+.issueState[data-state="unknown"] {
+  border-style: dashed;
+  color: var(--text-3);
+}
+
 .webLinkForm {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;

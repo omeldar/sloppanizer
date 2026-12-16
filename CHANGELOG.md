@@ -8,6 +8,11 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Linked issues (S5#20): a web link to a GitHub issue or pull request, or a GitLab issue or merge request,
+  shows its state next to it on the todo (Open, Closed, Merged, or Unknown with the reason on hover), so a
+  todo still in progress whose issue is done stands out. Public ones work as they are; private ones and
+  self-hosted GitLab need `SLOPPANIZER_GITHUB_TOKEN`, `SLOPPANIZER_GITLAB_TOKEN` or
+  `SLOPPANIZER_GITLAB_HOSTS`. API: `GET /api/v1/todos/{id}/issues`.
 - Dependencies: cross-spawn 7.1.2 (through the MCP SDK; GHSA-ghv9-86vm-4v8m, command injection on Windows),
   minimatch 11.0.9 and glob 14.0.7 (through @fastify/static; GHSA-cf2h-pxjq-68xw and three moderate
   advisories). Lockfile only.

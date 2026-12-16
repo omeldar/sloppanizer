@@ -176,6 +176,23 @@ Settings (environment of the service, all optional): `ORGANIZER_PORT` (4711), `O
   the block is yours (`member`), and an unassigned todo planned there (a block or `plannedOn`) is assigned to
   whoever planned it.
 
+## Linked issues
+
+A web link to a GitHub issue or pull request (`https://github.com/<owner>/<repo>/issues/12`, `/pull/7`) or a
+GitLab issue or merge request (`https://gitlab.com/<group>/<project>/-/issues/3`, `/-/merge_requests/4`) shows
+its state on the todo: Open, Closed, Merged, or Unknown (hover for why). The server asks the service's API
+(`GET /api/v1/todos/{id}/issues`) and keeps each answer for 5 minutes (1 minute after an error).
+
+- Public repositories work without anything set. GitHub allows 60 requests an hour without a token.
+- `SLOPPANIZER_GITHUB_TOKEN`: a read-only token (fine-grained, "Issues" and "Pull requests": read) for private
+  repositories and a higher limit. It is sent to `api.github.com` only.
+- `SLOPPANIZER_GITLAB_TOKEN`: a `read_api` token for gitlab.com.
+- `SLOPPANIZER_GITLAB_HOSTS`: further GitLab hosts, comma-separated, each `host` or `host=token`
+  (`git.example.ch=glpat-…`). Each token goes to its own host only. The server must be able to reach the host.
+
+Only links on these hosts are looked up, and only at the service's own API; a typed link cannot make the server
+call anything else.
+
 ## Sign in with omeldar (auth.omeldar.com)
 
 Sign-in can move to the shared omeldar account service (OpenID Connect). Accounts keep their id, so data, API
