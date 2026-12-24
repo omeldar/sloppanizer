@@ -8,6 +8,8 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.6.0 (2026-12-24)
+
 - Blackboards: todos and projects (your own and shared ones) have a "Blackboards" section with the boards
   from blackboard.omeldar.com connected to them, each with a picture. "New blackboard" makes one and opens
   it, "Connect" adds one you have. In Blackboard, a board can be connected to projects and todos from here.
