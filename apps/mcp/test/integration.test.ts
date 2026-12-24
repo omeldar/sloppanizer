@@ -789,17 +789,22 @@ describe("step 3 tools against the real API", () => {
     // The first line names the removed URL; the list after it must not have it any more.
     expect(removed.split("\n").slice(1).join("\n")).not.toContain("wiki.example.com");
 
-    const planned = await ok("plan_time", { todo: id, date: "2026-11-20", start: "09:00", minutes: 90 });
-    expect(planned).toMatch(/block (\d+) \| 20\.11\.2026 09:00-10:30 \| #\d+ Review the rack PR/);
+    // Near today: move_block only finds blocks within a month of it.
+    const day = addDays(today, 20);
+    const next = addDays(today, 21);
+    const planned = await ok("plan_time", { todo: id, date: day, start: "09:00", minutes: 90 });
+    expect(planned).toMatch(
+      new RegExp(String.raw`block (\d+) \| ${formatDate(day)} 09:00-10:30 \| #\d+ Review the rack PR`),
+    );
     const block = Number(/block (\d+)/.exec(planned)?.[1]);
-    const plan = await ok("list_plan", { from: "2026-11-20", to: "2026-11-20" });
-    expect(plan).toContain(`block ${block} | 20.11.2026 09:00-10:30`);
-    const moved = await ok("move_block", { block, date: "2026-11-21", start: "14:00" });
-    expect(moved).toContain("21.11.2026 14:00-15:30");
-    await ok("plan_time", { title: "Gym", date: "2026-11-21", start: "18:00", end: "19:00" });
-    expect(await ok("list_plan", { from: "2026-11-21", to: "2026-11-21" })).toMatch(/Gym/);
+    const plan = await ok("list_plan", { from: day, to: day });
+    expect(plan).toContain(`block ${block} | ${formatDate(day)} 09:00-10:30`);
+    const moved = await ok("move_block", { block, date: next, start: "14:00" });
+    expect(moved).toContain(`${formatDate(next)} 14:00-15:30`);
+    await ok("plan_time", { title: "Gym", date: next, start: "18:00", end: "19:00" });
+    expect(await ok("list_plan", { from: next, to: next })).toMatch(/Gym/);
     expect(await ok("delete_block", { block })).toBe(`Deleted block ${block}.`);
-    expect(await ok("list_plan", { from: "2026-11-20", to: "2026-11-20" })).toContain("Nothing planned.");
+    expect(await ok("list_plan", { from: day, to: day })).toContain("Nothing planned.");
 
     // overview shows what is planned for today.
     await ok("plan_time", { title: "Standup", date: today, start: "23:00", minutes: 15 });
