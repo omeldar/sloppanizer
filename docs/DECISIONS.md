@@ -834,3 +834,16 @@ on your own projects, as #60 decided; reports into a shared project remain a fol
 
 **No migration.** Everything uses the tables of #54 and #55.
 
+## 2026-12-24 Blackboards on todos and projects
+
+Eldar asked for whiteboards (blackboard.omeldar.com) that connect to Sloppanizer projects and todos, both.
+
+**The connection lives in Blackboard.** Sloppanizer stores nothing about boards, so there is no migration and
+no second copy to keep in step; it asks Blackboard's server each time. When that server is down, the section
+says so and the rest of the page works.
+
+**Server to server, one key.** Each side calls the other with a shared key in `x-service-key` and names the
+person by their auth.omeldar.com id. Accounts that do not sign in with omeldar have no such id: for them the
+section is hidden. The browser only talks to Sloppanizer's API, also for the pictures, so the CSP stays.
+
+**Boards stay private.** In a shared project each member sees only their own boards.
