@@ -6,6 +6,7 @@ import { currentSpace } from "../../lib/api.ts";
 import { useProjects } from "../../lib/queries.ts";
 import { BoardFilterBar } from "../board/BoardFilterBar.tsx";
 import { BoardView } from "../board/BoardView.tsx";
+import { Blackboards } from "../blackboards/Blackboards.tsx";
 import styles from "../lists/Lists.module.css";
 import { TodoListView } from "../lists/TodoListView.tsx";
 import { hint } from "../../lib/device.ts";
@@ -87,6 +88,7 @@ export function ProjectPage() {
       />
       <EditProjectDialog project={editing ? project : null} onOpenChange={setEditing} />
       {project.description && <p className={styles.description}>{project.description}</p>}
+      <Blackboards owner={{ kind: "projects", id: project.id }} title={project.name} />
       {board ? (
         <>
           <BoardFilterBar

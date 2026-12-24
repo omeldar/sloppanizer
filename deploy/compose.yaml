@@ -7,6 +7,7 @@
 #   SLOPPANIZER_LOCAL_LOGIN_UNTIL   optional, with both: YYYY-MM-DD, the day the own login stops (README)
 #   SLOPPANIZER_GITHUB_TOKEN, SLOPPANIZER_GITLAB_TOKEN, SLOPPANIZER_GITLAB_HOSTS  optional: state of linked
 #                          private issues and self-hosted GitLab (README, "Linked issues")
+#   SLOPPANIZER_BLACKBOARD_KEY  optional: connects Blackboard; the same value as BB_SLOPPANIZER_KEY there
 name: sloppanizer
 
 services:
@@ -28,6 +29,7 @@ services:
       SLOPPANIZER_GITHUB_TOKEN: ${SLOPPANIZER_GITHUB_TOKEN:-}
       SLOPPANIZER_GITLAB_TOKEN: ${SLOPPANIZER_GITLAB_TOKEN:-}
       SLOPPANIZER_GITLAB_HOSTS: ${SLOPPANIZER_GITLAB_HOSTS:-}
+      SLOPPANIZER_BLACKBOARD_KEY: ${SLOPPANIZER_BLACKBOARD_KEY:-}
     volumes:
       - data:/data
     read_only: true

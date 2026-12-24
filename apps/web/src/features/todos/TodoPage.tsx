@@ -48,6 +48,7 @@ import { AddLinkDialog } from "./relations/AddLinkDialog.tsx";
 import { Links, linkedIds, WaitingLine } from "./relations/Links.tsx";
 import { TodoMeetings } from "./relations/TodoMeetings.tsx";
 import { WebLinks } from "./relations/WebLinks.tsx";
+import { Blackboards } from "../blackboards/Blackboards.tsx";
 import { PlannedTime } from "../planner/PlannedTime.tsx";
 import { Subtasks } from "./relations/Subtasks.tsx";
 import { TodoSearchPicker } from "./relations/TodoSearchPicker.tsx";
@@ -193,6 +194,7 @@ function TodoDetail({ todo, focusComment }: { todo: Todo; focusComment?: number 
           <Subtasks todo={todo} inputRef={subtaskInput} />
           <Links todo={todo} onAdd={() => setAddingLink(true)} />
           <WebLinks todo={todo} />
+          <Blackboards owner={{ kind: "todos", id: todo.id }} title={todo.title} />
           <TodoMeetings todo={todo} />
           <PlannedTime todo={todo} />
           <Activity todo={todo} composerRef={composer} focusComment={focusComment} />

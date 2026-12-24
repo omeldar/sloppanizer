@@ -1,0 +1,108 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 22px 0 18px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  margin-right: 4px;
+  font-size: var(--fs-h2);
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.pick {
+  max-width: 420px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--strip);
+  color: var(--text);
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 220px));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board {
+  min-width: 0;
+}
+
+.open {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* The boards are dark glass in both themes. */
+.pane {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: #07090d;
+  color: #8f9aac;
+  font-size: var(--fs-small);
+}
+
+.open:hover .pane,
+.open:focus-visible .pane {
+  border-color: var(--amber);
+}
+
+.pane img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.name {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.remove {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.remove:hover,
+.remove:focus-visible {
+  color: var(--text);
+}
