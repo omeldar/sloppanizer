@@ -33,6 +33,30 @@
   color: var(--text);
 }
 
+.panel {
+  display: grid;
+  gap: 6px;
+}
+
+.links {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  list-style: none;
+}
+
+.links a {
+  color: var(--text);
+}
+
+.links button {
+  margin-left: 10px;
+  text-decoration: underline;
+}
+
 .boards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 220px));

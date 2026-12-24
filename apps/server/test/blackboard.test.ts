@@ -1,4 +1,10 @@
-import { type Blackboard, type BlackboardList, type IntegrationItem, SPACE_HEADER } from "@organizer/shared";
+import {
+  type Blackboard,
+  type BlackboardList,
+  type BlackboardProjectList,
+  type IntegrationItem,
+  SPACE_HEADER,
+} from "@organizer/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { accounts } from "../src/db/auth-schema.ts";
@@ -40,6 +46,13 @@ const meta = (links: { kind: string; ref: string }[] = []) => ({
   updatedAt: "2026-12-20T09:00:00.000Z",
   bg: "dark",
   links,
+});
+
+const place = (ref: string | null) => ({
+  id: "projab123456",
+  name: "Rack plans",
+  url: "https://blackboard.omeldar.com/p/projab123456",
+  link: ref ? { ref, label: "Home Lab" } : null,
 });
 
 describe("what Blackboard asks", () => {
@@ -142,6 +155,37 @@ describe("boards of todos and projects", () => {
     expect(gone.statusCode).toBe(204);
     expect(calls.at(-1)?.body).toMatchObject({ on: false });
     expect((await t.call("GET", "/api/v1/todos/99/blackboards")).statusCode).toBe(404);
+  });
+
+  it("links and unlinks a whole Blackboard project", async () => {
+    const { fetchFake, calls } = fakeBoards((name, body) => {
+      if (name === "projects") return Response.json({ projects: [place(null)] });
+      if (name === "boards") return Response.json({ boards: [meta()], projects: [place("P1")] });
+      if (body.project === "gone12345678")
+        return Response.json({ error: { code: "no_project" } }, { status: 404 });
+      return Response.json({ project: place(body.on ? "P1" : null) });
+    });
+    const t = await makeApp({ env, blackboardFetch: fetchFake });
+    bind(t, t.account.id, "usr_anna");
+    const project = await t.create<{ id: number }>("/api/v1/projects", { name: "Home Lab" });
+    const all = json<BlackboardProjectList>(await t.call("GET", "/api/v1/blackboards/projects"));
+    expect(all).toMatchObject({ state: "ok", projects: [{ name: "Rack plans", link: null }] });
+
+    const url = `/api/v1/projects/${project.id}/blackboard-projects`;
+    expect((await t.call("POST", `${url}/projab123456`)).statusCode).toBe(200);
+    expect(calls.at(-1)).toMatchObject({
+      name: "link-project",
+      body: { sub: "usr_anna", project: "projab123456", on: true, link: { ref: `P${project.id}` } },
+    });
+    // Its boards are on the project without being connected one by one.
+    const list = json<BlackboardList>(await t.call("GET", `/api/v1/projects/${project.id}/blackboards`));
+    expect(list).toMatchObject({ boards: [{ direct: false }], projects: [{ name: "Rack plans" }] });
+    expect((await t.call("DELETE", `${url}/projab123456`)).statusCode).toBe(204);
+    expect(calls.at(-1)?.body).toMatchObject({ on: false });
+    expect((await t.call("POST", `${url}/gone12345678`)).statusCode).toBe(404);
+    expect((await t.call("POST", "/api/v1/projects/99/blackboard-projects/projab123456")).statusCode).toBe(
+      404,
+    );
   });
 
   it("acts as the member inside a shared project", async () => {

@@ -122,6 +122,9 @@ const MATRIX: [method: string, path: string, access: Access][] = [
   ["GET", "/drawings/handoffs/1", "session"],
   ["DELETE", "/drawings/handoffs/1", "session"],
   ["GET", "/blackboards", "read"],
+  ["GET", "/blackboards/projects", "read"],
+  ["POST", "/projects/1/blackboard-projects/abcdef123456", "write"],
+  ["DELETE", "/projects/1/blackboard-projects/abcdef123456", "write"],
   ["GET", "/blackboards/abcdef123456/preview", "read"],
   ["GET", "/todos/1/blackboards", "read"],
   ["POST", "/todos/1/blackboards", "write"],
@@ -176,6 +179,7 @@ const shape = (path: string) =>
     .replace(/\/\d+(?=\/|$)/g, "/:id")
     .replace(/\/[a-f0-9]{32}(?=\/|$)/, "/:uploadId")
     .replace(/(?<=^\/attachments\/:id\/)(?!meta$)[^/]+$/, ":name")
+    .replace(/(?<=\/blackboard-projects\/)[a-z0-9]{12}$/, ":project")
     .replace(/(?<=\/blackboards\/)[a-z0-9]{12}(?=\/|$)/, ":board")
     .replace(/(?<=^\/restore\/backups\/)[^/]+$/, ":fileName")
     .replace(/\/\d{4}-\d{2}-\d{2}(?=\/|$)/g, "/:on");

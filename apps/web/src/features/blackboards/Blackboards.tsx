@@ -1,4 +1,4 @@
-import { type Blackboard, BLACKBOARD_WEB_URL } from "@organizer/shared";
+import { type Blackboard, type BlackboardProject, BLACKBOARD_WEB_URL } from "@organizer/shared";
 import { useState } from "react";
 import { useToast } from "../../components/toast/ToastProvider.tsx";
 import { Button } from "../../components/ui.tsx";
@@ -7,9 +7,11 @@ import {
   type BoardOwner,
   useAddBlackboard,
   useAllBlackboards,
+  useBlackboardProjects,
   useBlackboardPreview,
   useBlackboards,
   useDisconnectBlackboard,
+  useLinkBlackboardProject,
 } from "../../lib/blackboards.ts";
 import { relativeTime } from "../../lib/format.ts";
 import styles from "./Blackboards.module.css";
@@ -23,18 +25,81 @@ function Preview({ board }: { board: Blackboard }) {
   );
 }
 
+/** Links a whole Blackboard project, so its boards (new ones too) show up here by themselves. */
+function ProjectPicker({
+  owner,
+  linked,
+  onDone,
+}: {
+  owner: BoardOwner;
+  linked: BlackboardProject[];
+  onDone: () => void;
+}) {
+  const list = useBlackboardProjects(true);
+  const link = useLinkBlackboardProject(owner);
+  const toast = useToast();
+  if (list.isPending) return <p className={styles.note}>Loading your Blackboard projects</p>;
+  const projects = (list.data?.projects ?? []).filter((p) => !linked.some((l) => l.id === p.id));
+  if (projects.length === 0) {
+    return (
+      <p className={styles.note}>
+        There is no other project in Blackboard.{" "}
+        <a href={BLACKBOARD_WEB_URL} target="_blank" rel="noopener noreferrer">
+          Open Blackboard
+        </a>{" "}
+        to make one.
+      </p>
+    );
+  }
+  return (
+    <div className={styles.panel}>
+      <select
+        className={styles.pick}
+        aria-label="Blackboard project to link"
+        value=""
+        disabled={link.isPending}
+        onChange={(event) =>
+          link.mutate(
+            { project: event.target.value, on: true },
+            {
+              onSuccess: onDone,
+              onError: (error) =>
+                toast.show({
+                  tone: "error",
+                  message: `Could not link the Blackboard project. ${errorMessage(error)}`,
+                }),
+            },
+          )
+        }
+      >
+        <option value="" disabled>
+          Choose a Blackboard project
+        </option>
+        {projects.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.link ? `${p.name} (now linked to ${p.link.label})` : p.name}
+          </option>
+        ))}
+      </select>
+      <p className={styles.note}>All its boards show up here then, also the ones you add later.</p>
+    </div>
+  );
+}
+
 /** The whiteboards (blackboard.omeldar.com) connected to a todo or project: look, open, make, connect. */
 export function Blackboards({ owner, title }: { owner: BoardOwner; title: string }) {
   const list = useBlackboards(owner);
   const add = useAddBlackboard(owner);
   const disconnect = useDisconnectBlackboard(owner);
-  const [picking, setPicking] = useState(false);
+  const link = useLinkBlackboardProject(owner);
+  const [open, setOpen] = useState<"board" | "project" | null>(null);
+  const picking = open === "board";
   const all = useAllBlackboards(picking);
   const toast = useToast();
 
   // Not connected to Blackboard (or an account without omeldar): nothing to show.
   if (!list.data || list.data.state === "off") return null;
-  const { state, boards } = list.data;
+  const { state, boards, projects = [] } = list.data;
   const failed = (what: string) => (error: unknown) =>
     toast.show({ tone: "error", message: `${what} ${errorMessage(error)}` });
 
@@ -68,9 +133,24 @@ export function Blackboards({ owner, title }: { owner: BoardOwner; title: string
             <Button size="sm" disabled={add.isPending} onClick={create}>
               New blackboard
             </Button>
-            <Button size="sm" variant="ghost" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={picking}
+              onClick={() => setOpen(picking ? null : "board")}
+            >
               Connect
             </Button>
+            {owner.kind === "projects" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={open === "project"}
+                onClick={() => setOpen(open === "project" ? null : "project")}
+              >
+                Link a Blackboard project
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -84,6 +164,34 @@ export function Blackboards({ owner, title }: { owner: BoardOwner; title: string
         </p>
       )}
       {state === "unavailable" && <p className={styles.note}>Blackboard does not answer right now.</p>}
+      {projects.length > 0 && (
+        <ul className={styles.links}>
+          {projects.map((p) => (
+            <li key={p.id}>
+              Linked to{" "}
+              <a href={p.url} target="_blank" rel="noopener noreferrer">
+                {p.name}
+              </a>{" "}
+              in Blackboard
+              <button
+                type="button"
+                className={styles.remove}
+                aria-label={`Unlink the Blackboard project ${p.name}`}
+                disabled={link.isPending}
+                onClick={() =>
+                  link.mutate(
+                    { project: p.id, on: false },
+                    { onError: failed("Could not unlink the Blackboard project.") },
+                  )
+                }
+              >
+                Unlink
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open === "project" && <ProjectPicker owner={owner} linked={projects} onDone={() => setOpen(null)} />}
       {picking &&
         (all.isPending ? (
           <p className={styles.note}>Loading your blackboards</p>
@@ -99,7 +207,7 @@ export function Blackboards({ owner, title }: { owner: BoardOwner; title: string
               add.mutate(
                 { board: event.target.value },
                 {
-                  onSuccess: () => setPicking(false),
+                  onSuccess: () => setOpen(null),
                   onError: failed("Could not connect the blackboard."),
                 },
               )
