@@ -1,0 +1,55 @@
+/* One place for all pictures, so the dialog keeps its size from page to page. */
+.pictures {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #07090d;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.pictures img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+
+.pictures img[data-on] {
+  visibility: visible;
+}
+
+/* Room for the longest text. */
+.words {
+  min-height: 92px;
+}
+
+.title {
+  font-size: var(--fs-h2);
+  font-weight: 600;
+}
+
+.text {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.count {
+  margin-right: auto;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 640px) {
+  .words {
+    min-height: 136px;
+  }
+}

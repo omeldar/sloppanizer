@@ -847,3 +847,10 @@ person by their auth.omeldar.com id. Accounts that do not sign in with omeldar h
 section is hidden. The browser only talks to Sloppanizer's API, also for the pictures, so the CSP stays.
 
 **Boards stay private.** In a shared project each member sees only their own boards.
+
+**Whole projects can be linked (Eldar, 2026-12-24).** A Blackboard project and a project here stay two
+things with their own names; the link lives in Blackboard and can be set from either side. A Blackboard
+project is linked to one project at most, a project here can have several Blackboard projects.
+
+**One introduction per account (Eldar, 2026-12-24).** Four pages on the next visit, remembered on the server
+(`accounts.blackboard_intro_seen`), so it does not come back on another device.

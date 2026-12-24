@@ -27,6 +27,16 @@ export const Blackboard = z.strictObject({
 });
 export type Blackboard = z.infer<typeof Blackboard>;
 
+/** A project in Blackboard. Linked to a project here, all its boards show up on that project. */
+export const BlackboardProject = z.strictObject({
+  id: BlackboardId,
+  name: z.string(),
+  url: z.url(),
+  /** The project here it is linked to: its ref (P3, shared S7) and name. */
+  link: z.strictObject({ ref: z.string(), label: z.string() }).nullable(),
+});
+export type BlackboardProject = z.infer<typeof BlackboardProject>;
+
 /**
  * - ok: `boards` is the answer.
  * - off: this server is not connected to Blackboard, or the account does not sign in with omeldar.
@@ -36,8 +46,16 @@ export type Blackboard = z.infer<typeof Blackboard>;
 export const BlackboardList = z.strictObject({
   state: z.enum(["ok", "off", "no_user", "unavailable"]),
   boards: z.array(Blackboard),
+  /** The Blackboard projects linked to this project (only for a project; missing from an older server). */
+  projects: z.array(BlackboardProject).optional(),
 });
 export type BlackboardList = z.infer<typeof BlackboardList>;
+
+export const BlackboardProjectList = z.strictObject({
+  state: BlackboardList.shape.state,
+  projects: z.array(BlackboardProject),
+});
+export type BlackboardProjectList = z.infer<typeof BlackboardProjectList>;
 
 /** A new board with this title, or an existing board to connect. */
 export const AddBlackboard = z.union([
@@ -50,6 +68,11 @@ export const BlackboardParams = z.strictObject({ board: BlackboardId });
 export const ConnectedBlackboardParams = z.strictObject({
   id: z.coerce.number().int().positive(),
   board: BlackboardId,
+});
+
+export const LinkedBlackboardProjectParams = z.strictObject({
+  id: z.coerce.number().int().positive(),
+  project: BlackboardId,
 });
 
 /** What Blackboard asks: projects and todos of one person, by their omeldar id. */

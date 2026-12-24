@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `blackboard_intro_seen` integer DEFAULT false NOT NULL;

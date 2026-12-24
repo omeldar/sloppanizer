@@ -13,6 +13,7 @@ import { NewPersonDialog } from "../features/people/NewPersonDialog.tsx";
 import { EditProjectDialog } from "../features/projects/EditProjectDialog.tsx";
 import { NewProjectDialog } from "../features/projects/NewProjectDialog.tsx";
 import { QuickAdd } from "../features/quickadd/QuickAdd.tsx";
+import { BlackboardIntro } from "../features/blackboards/BlackboardIntro.tsx";
 import { FeedbackDialog } from "../features/spaces/FeedbackDialog.tsx";
 import { NewSpaceDialog, SpaceDialog } from "../features/spaces/SpaceDialogs.tsx";
 import { currentSpace } from "../lib/api.ts";
@@ -130,6 +131,7 @@ export function Layout() {
       <Palette />
       <HelpOverlay bindings={helpBindings} />
       <FeedbackDialog />
+      {!inSpace && <BlackboardIntro />}
     </div>
   );
 }

@@ -154,6 +154,21 @@ describe("how project pages open (S5#3)", () => {
   });
 });
 
+describe("the introduction of Blackboard", () => {
+  it("is due until the person closed it once, per account", async () => {
+    const t = await makeApp();
+    const bo = await t.asAccount({ username: "bobo" });
+    const seen = async (who: { call: typeof t.call }) =>
+      json<{ blackboardIntroSeen: boolean }>(await who.call("GET", "/api/v1/account")).blackboardIntroSeen;
+    expect(await seen(t)).toBe(false);
+    await t.call("PATCH", "/api/v1/account", { blackboardIntroSeen: true });
+    expect(await seen(t)).toBe(true);
+    expect(await seen(bo)).toBe(false);
+    // Nothing brings it back.
+    expect((await t.call("PATCH", "/api/v1/account", { blackboardIntroSeen: false })).statusCode).toBe(422);
+  });
+});
+
 describe("users as people", () => {
   it("finds users and links them as requester or contact, once", async () => {
     const t = await makeApp();
