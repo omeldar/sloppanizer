@@ -8,6 +8,8 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+## 1.7.0 (2026-12-24)
+
 - Linked projects: "Link a Blackboard project" on a project (your own or a shared one) links a whole project
   in Blackboard. All its boards show up on the project here, also the ones made later. The link can be set
   and taken off from Blackboard as well. API: `GET /api/v1/blackboards/projects`,
