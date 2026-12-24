@@ -8,6 +8,13 @@ app shows "Sloppanizer is updating".
 
 ## Unreleased
 
+- Blackboards: todos and projects (your own and shared ones) have a "Blackboards" section with the boards
+  from blackboard.omeldar.com connected to them, each with a picture. "New blackboard" makes one and opens
+  it, "Connect" adds one you have. In Blackboard, a board can be connected to projects and todos from here.
+  Boards are private: other members of a shared project do not see yours. Needs
+  `SLOPPANIZER_BLACKBOARD_KEY`. API: `/api/v1/todos/{id}/blackboards`, `/api/v1/projects/{id}/blackboards`,
+  `/api/v1/blackboards`.
+
 ## 1.5.0 (2026-12-16)
 
 - Linked issues (S5#20): a web link to a GitHub issue or pull request, or a GitLab issue or merge request,

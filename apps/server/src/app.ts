@@ -20,6 +20,7 @@ import { registerWeb } from "./http/web.ts";
 import { attachmentRoutes } from "./routes/attachments.ts";
 import { registerAccountApi } from "./routes/auth.ts";
 import { aiRoutes } from "./routes/ai.ts";
+import { blackboardRoutes } from "./routes/blackboard.ts";
 import { calendarRoutes } from "./routes/calendar.ts";
 import { commentRoutes } from "./routes/comments.ts";
 import { drawingRoutes } from "./routes/drawings.ts";
@@ -34,6 +35,7 @@ import { notificationRoutes } from "./routes/notifications.ts";
 import { oauthRoutes } from "./routes/oauth.ts";
 import { plannerRoutes } from "./routes/planner.ts";
 import { issueRoutes } from "./routes/issues.ts";
+import { createBlackboard } from "./services/blackboard.ts";
 import { createIssueStates } from "./services/issues.ts";
 import { peopleStatsRoutes } from "./routes/people-stats.ts";
 import { peopleRoutes } from "./routes/people.ts";
@@ -72,6 +74,8 @@ export interface BuildOptions {
   omeldar?: OmeldarClient;
   /** Stands in for api.github.com and GitLab in tests (S5#20). */
   issueFetch?: typeof fetch;
+  /** Stands in for the Blackboard server in tests. */
+  blackboardFetch?: typeof fetch;
 }
 
 /**
@@ -163,6 +167,17 @@ export async function buildApp(options: BuildOptions) {
   todoRelationRoutes(app, deps);
   plannerRoutes(app, deps);
   issueRoutes(app, deps, createIssueStates({ settings: config.issues, fetch: options.issueFetch }));
+  blackboardRoutes(
+    app,
+    deps,
+    createBlackboard({
+      settings: config.blackboard,
+      db,
+      clock,
+      webUrl: config.webOrigins[0] ?? "",
+      ...(options.blackboardFetch ? { fetch: options.blackboardFetch } : {}),
+    }),
+  );
   blockSeriesRoutes(app, deps);
   commentRoutes(app, deps);
   noteRoutes(app, deps);

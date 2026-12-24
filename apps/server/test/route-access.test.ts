@@ -121,6 +121,14 @@ const MATRIX: [method: string, path: string, access: Access][] = [
   ["POST", "/drawings/handoffs", "session"],
   ["GET", "/drawings/handoffs/1", "session"],
   ["DELETE", "/drawings/handoffs/1", "session"],
+  ["GET", "/blackboards", "read"],
+  ["GET", "/blackboards/abcdef123456/preview", "read"],
+  ["GET", "/todos/1/blackboards", "read"],
+  ["POST", "/todos/1/blackboards", "write"],
+  ["DELETE", "/todos/1/blackboards/abcdef123456", "write"],
+  ["GET", "/projects/1/blackboards", "read"],
+  ["POST", "/projects/1/blackboards", "write"],
+  ["DELETE", "/projects/1/blackboards/abcdef123456", "write"],
   ["GET", "/export.zip", "write"],
   ["GET", "/tokens", "session"],
   ["POST", "/tokens", "session"],
@@ -168,6 +176,7 @@ const shape = (path: string) =>
     .replace(/\/\d+(?=\/|$)/g, "/:id")
     .replace(/\/[a-f0-9]{32}(?=\/|$)/, "/:uploadId")
     .replace(/(?<=^\/attachments\/:id\/)(?!meta$)[^/]+$/, ":name")
+    .replace(/(?<=\/blackboards\/)[a-z0-9]{12}(?=\/|$)/, ":board")
     .replace(/(?<=^\/restore\/backups\/)[^/]+$/, ":fileName")
     .replace(/\/\d{4}-\d{2}-\d{2}(?=\/|$)/g, "/:on");
 
@@ -202,7 +211,7 @@ describe("access on every API route", () => {
     ).toSorted();
     // /health is public and checked in security.test.ts, the calendar feed (secret link) in calendar.test.ts,
     // the phone's drawing link (a token header) in drawings.test.ts, the intake of other websites (an
-    // intake key in the body) in intake.test.ts;
+    // intake key in the body) in intake.test.ts, the calls of Blackboard (a service key) in blackboard.test.ts;
     // the sign-in, account and admin routes have
     // their own access rules and tests (auth-*.test.ts, admin.test.ts).
     const real = registered
@@ -212,6 +221,7 @@ describe("access on every API route", () => {
           route !== "GET /calendar/:file" &&
           !route.endsWith(" /draw-handoff") &&
           route !== "POST /intake" &&
+          !route.startsWith("POST /integrations/") &&
           !isAccountRoute(route),
       )
       .map((route) => route.replace(/:\w+/g, ":p"))

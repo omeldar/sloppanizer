@@ -9,6 +9,7 @@ import { BlockList, isIP } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DataKeyError, parseDataKey } from "./services/auth/crypto.ts";
+import type { BlackboardSettings } from "./services/blackboard.ts";
 import type { IssueSettings } from "./services/issues.ts";
 
 export interface Config {
@@ -64,6 +65,8 @@ export interface Config {
   production: boolean;
   /** Looking up linked GitHub and GitLab issues (S5#20); see services/issues.ts. */
   issues: IssueSettings;
+  /** Blackboard's API and the shared key (SLOPPANIZER_BLACKBOARD_URL, _KEY), or null: not connected. */
+  blackboard: BlackboardSettings | null;
 }
 
 export class ConfigError extends Error {}
@@ -271,6 +274,7 @@ export function loadConfig(env: Env = process.env): Config {
   const dataDir = resolve(env.SLOPPANIZER_DATA_DIR || join(homedir(), ".local", "share", "sloppanizer"));
   return {
     issues: issueSettings(env),
+    blackboard: blackboardSettings(env, production),
     port,
     host: env.SLOPPANIZER_HOST || "127.0.0.1",
     dataDir,
@@ -301,6 +305,15 @@ export function loadConfig(env: Env = process.env): Config {
       localLoginEnds,
     },
   };
+}
+
+/** Connected only with a key; the address has a default. */
+function blackboardSettings(env: Env, production: boolean): BlackboardSettings | null {
+  const key = env.SLOPPANIZER_BLACKBOARD_KEY?.trim();
+  if (!key) return null;
+  if (key.length < 32) throw new ConfigError("SLOPPANIZER_BLACKBOARD_KEY must be at least 32 characters.");
+  const url = env.SLOPPANIZER_BLACKBOARD_URL || "https://blackboardapi.omeldar.cloud";
+  return { url: origin("SLOPPANIZER_BLACKBOARD_URL", url, production), key };
 }
 
 /**

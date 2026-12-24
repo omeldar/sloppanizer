@@ -38,6 +38,8 @@ export interface TestAppOptions {
   omeldar?: OmeldarClient;
   /** Stands in for api.github.com and GitLab. */
   issueFetch?: typeof fetch;
+  /** Stands in for the Blackboard server. */
+  blackboardFetch?: typeof fetch;
   /** Collects every log line (all levels, redacted like the real server). */
   logs?: string[];
 }
@@ -88,6 +90,7 @@ export async function makeApp(options: TestAppOptions = {}) {
     ...(options.claude ? { claude: options.claude } : {}),
     ...(options.omeldar ? { omeldar: options.omeldar } : {}),
     ...(options.issueFetch ? { issueFetch: options.issueFetch } : {}),
+    ...(options.blackboardFetch ? { blackboardFetch: options.blackboardFetch } : {}),
     ...(options.logs
       ? {
           logger: {
