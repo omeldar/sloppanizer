@@ -162,6 +162,13 @@
       "when": 1796133144760,
       "tag": "0022_intake_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798140676828,
+      "tag": "0023_blackboard_intro",
+      "breakpoints": true
     }
   ]
 }

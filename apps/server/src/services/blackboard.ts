@@ -1,6 +1,8 @@
 import {
   type Blackboard,
   type BlackboardList,
+  BlackboardProject,
+  type BlackboardProjectList,
   type IntegrationItem,
   type IntegrationSearchResult,
   SERVICE_KEY_HEADER,
@@ -187,6 +189,8 @@ const Meta = z.object({
   links: z.array(z.object({ kind: z.string(), ref: z.string() })),
 });
 
+const Projects = z.object({ projects: z.array(BlackboardProject).default([]) });
+
 class Unreachable extends Error {
   readonly state: "no_user" | "unavailable";
   constructor(state: "no_user" | "unavailable") {
@@ -254,7 +258,12 @@ export function createBlackboard(options: {
     if (response.status === 404) {
       const answer = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
       if (answer?.error?.code === "no_user") throw new Unreachable("no_user");
-      throw new ApiError("not_found", "That blackboard does not exist any more.");
+      throw new ApiError(
+        "not_found",
+        name === "link-project"
+          ? "That Blackboard project does not exist any more."
+          : "That blackboard does not exist any more.",
+      );
     }
     throw new Unreachable("unavailable");
   }
@@ -293,10 +302,26 @@ export function createBlackboard(options: {
     if (!settings || !sub) return { state: "off", boards: [] };
     try {
       const res = await call("boards", item ? { sub, kind: item.kind, ref: item.ref } : { sub });
-      const { boards } = z.object({ boards: z.array(Meta) }).parse(await res.json());
-      return { state: "ok", boards: boards.map((b) => toBoard(b, item)) };
+      const { boards, projects } = Projects.extend({ boards: z.array(Meta) }).parse(await res.json());
+      return {
+        state: "ok",
+        boards: boards.map((b) => toBoard(b, item)),
+        ...(item?.kind === "project" ? { projects } : {}),
+      };
     } catch (error) {
       if (error instanceof Unreachable) return { state: error.state, boards: [] };
+      throw error;
+    }
+  }
+
+  /** The person's projects in Blackboard, to link one. */
+  async function allProjects(ctx: Ctx): Promise<BlackboardProjectList> {
+    const sub = member(ctx).authSubject;
+    if (!settings || !sub) return { state: "off", projects: [] };
+    try {
+      return { state: "ok", ...Projects.parse(await (await call("projects", { sub })).json()) };
+    } catch (error) {
+      if (error instanceof Unreachable) return { state: error.state, projects: [] };
       throw error;
     }
   }
@@ -336,6 +361,16 @@ export function createBlackboard(options: {
         const item = itemOf(ctx, kind, id);
         const res = await call("link", { sub: subject(ctx), board, link: linkOf(item), on });
         return toBoard(z.object({ board: Meta }).parse(await res.json()).board, item);
+      }),
+
+    projects: allProjects,
+
+    /** Links a whole Blackboard project: its boards, new ones too, then show up on the project here. */
+    linkProject: (ctx: Ctx, id: number, project: string, on: boolean) =>
+      readable(async () => {
+        const item = itemOf(ctx, "project", id);
+        const res = await call("link-project", { sub: subject(ctx), project, link: linkOf(item), on });
+        return z.object({ project: BlackboardProject }).parse(await res.json()).project;
       }),
 
     preview: (ctx: Ctx, board: string) =>

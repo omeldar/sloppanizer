@@ -50,6 +50,8 @@ export const accounts = sqliteTable(
     timeFormat: text("time_format", { enum: TIME_FORMATS }).notNull().default("24h"),
     /** How project pages open without ?view= (S5#3). */
     projectView: text("project_view", { enum: PROJECT_VIEWS }).notNull().default("list"),
+    /** The introduction to Blackboard was shown and closed. */
+    blackboardIntroSeen: integer("blackboard_intro_seen", { mode: "boolean" }).notNull().default(false),
     /** The person's permanent id at auth.omeldar.com (`sub`, "usr_..."); null until they sign in there. */
     authSubject: text("auth_subject").unique(),
     color: text("color").notNull().default("#8B95A5"),

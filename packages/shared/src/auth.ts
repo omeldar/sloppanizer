@@ -309,6 +309,8 @@ export const UpdateAccount = z
     dateFormat: DateFormat.optional(),
     timeFormat: TimeFormat.optional(),
     projectView: ProjectView.optional(),
+    /** The Blackboard introduction was closed; it does not come back. */
+    blackboardIntroSeen: z.literal(true).optional(),
     color: AccountColor.optional(),
     timeZone: TimeZone.optional(),
   })
@@ -435,6 +437,8 @@ export const AccountProfile = z.strictObject({
   timeFormat: TimeFormat,
   /** How project pages open (Settings, Projects). */
   projectView: ProjectView,
+  /** False: show the Blackboard introduction. Missing: a server from before it. */
+  blackboardIntroSeen: z.boolean().optional(),
   /** Signed in through auth.omeldar.com at least once (it confirms "it is you" there). */
   omeldarLinked: z.boolean(),
   timeZone: z.string(),

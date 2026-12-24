@@ -14,6 +14,12 @@ const board = (id: string, title: string, direct = true) => ({
   updatedAt: "2026-12-20T09:00:00.000Z",
   direct,
 });
+const place = (id: string, name: string, ref: string | null) => ({
+  id,
+  name,
+  url: `https://blackboard.omeldar.com/p/${id}`,
+  link: ref ? { ref, label: "Racing" } : null,
+});
 const show = () => renderWithApp(<Blackboards owner={{ kind: "todos", id: 4 }} title="Plan the track" />);
 
 describe("Blackboards", () => {
@@ -62,6 +68,35 @@ describe("Blackboards", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
     const options = await screen.findAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual(["Choose a blackboard", "Other"]);
+  });
+
+  it("links a whole Blackboard project, shows the link and takes it off", async () => {
+    const linked = place("pppppp", "Track plans", "P4");
+    const calls = mockApi(({ path, method }) => {
+      if (path === "/api/v1/blackboards/projects")
+        return {
+          body: {
+            state: "ok",
+            projects: [linked, place("qqqqqq", "Ideas", null), place("rrrrrr", "Old", "P9")],
+          },
+        };
+      if (method !== "GET") return { status: method === "POST" ? 200 : 204, body: linked };
+      return { body: { state: "ok", boards: [board("aaaaaa", "Map", false)], projects: [linked] } };
+    });
+    renderWithApp(<Blackboards owner={{ kind: "projects", id: 4 }} title="Racing" />);
+    expect((await screen.findByRole("link", { name: "Track plans" })).getAttribute("href")).toBe(linked.url);
+    fireEvent.click(screen.getByRole("button", { name: "Link a Blackboard project" }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "Choose a Blackboard project",
+      "Ideas",
+      "Old (now linked to Racing)",
+    ]);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "qqqqqq" } });
+    const sent = (method: string) => calls.find((c) => c.method === method)?.path;
+    await waitFor(() => expect(sent("POST")).toBe("/api/v1/projects/4/blackboard-projects/qqqqqq"));
+    fireEvent.click(screen.getByRole("button", { name: "Unlink the Blackboard project Track plans" }));
+    await waitFor(() => expect(sent("DELETE")).toBe("/api/v1/projects/4/blackboard-projects/pppppp"));
   });
 
   it("says how to start, and is hidden when the server is not connected", async () => {

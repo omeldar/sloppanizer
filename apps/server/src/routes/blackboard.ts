@@ -4,12 +4,15 @@ import {
   Blackboard,
   BlackboardList,
   BlackboardParams,
+  BlackboardProject,
+  BlackboardProjectList,
   ConnectedBlackboardParams,
   IdParams,
   IntegrationResolve,
   IntegrationResolveResult,
   IntegrationSearch,
   IntegrationSearchResult,
+  LinkedBlackboardProjectParams,
   SERVICE_KEY_HEADER,
 } from "@organizer/shared";
 import type { FastifyRequest } from "fastify";
@@ -42,6 +45,43 @@ export function blackboardRoutes(app: App, deps: Deps, boards: BlackboardService
         .header("cache-control", "private, max-age=300")
         .type("image/png")
         .send(await boards.preview(ctxOf(request, deps), request.params.board)),
+  );
+
+  app.get(
+    `${API_PREFIX}/blackboards/projects`,
+    {
+      schema: { tags, summary: "Your projects in Blackboard", response: { 200: BlackboardProjectList } },
+    },
+    async (request) => boards.projects(ctxOf(request, deps)),
+  );
+
+  app.post(
+    `${API_PREFIX}/projects/:id/blackboard-projects/:project`,
+    {
+      schema: {
+        tags,
+        summary: "Link a Blackboard project: all its boards, new ones too, show up on this project",
+        params: LinkedBlackboardProjectParams,
+        response: { 200: BlackboardProject },
+      },
+    },
+    async (request) =>
+      boards.linkProject(ctxOf(request, deps), request.params.id, request.params.project, true),
+  );
+
+  app.delete(
+    `${API_PREFIX}/projects/:id/blackboard-projects/:project`,
+    {
+      schema: {
+        tags,
+        summary: "Unlink a Blackboard project (its boards stay in Blackboard)",
+        params: LinkedBlackboardProjectParams,
+      },
+    },
+    async (request, reply) => {
+      await boards.linkProject(ctxOf(request, deps), request.params.id, request.params.project, false);
+      return reply.status(204).send();
+    },
   );
 
   for (const [path, kind] of [
